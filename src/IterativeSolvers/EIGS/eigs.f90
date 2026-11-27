@@ -147,6 +147,7 @@ contains
          write(msg,'(I0,A,I0,A,I0,A)') conv, '/', nev, ' eigenvalues converged after ', krst, &
                            & ' Krylov-Schur restarts of the Arnoldi process.'
          call log_information(msg, this_module, this_procedure)
+         if (conv >= nev) exit krylovschur
          ! Krylov-Schur restarting procedure.
          krst  = krst + 1
          call krylov_schur(kstart, Xwrk, H, median_selector) ; kstart = kstart + 1
@@ -288,6 +289,7 @@ contains
          write(msg,'(I0,A,I0,A,I0,A)') conv, '/', nev, ' eigenvalues converged after ', krst, &
                            & ' Krylov-Schur restarts of the Arnoldi process.'
          call log_information(msg, this_module, this_procedure)
+         if (conv >= nev) exit krylovschur
          ! Krylov-Schur restarting procedure.
          krst  = krst + 1
          call krylov_schur(kstart, Xwrk, H, median_selector) ; kstart = kstart + 1
@@ -419,6 +421,7 @@ contains
          write(msg,'(I0,A,I0,A,I0,A)') conv, '/', nev, ' eigenvalues converged after ', krst, &
                            & ' Krylov-Schur restarts of the Arnoldi process.'
          call log_information(msg, this_module, this_procedure)
+         if (conv >= nev) exit krylovschur
          ! Krylov-Schur restarting procedure.
          krst  = krst + 1
          call krylov_schur(kstart, Xwrk, H, median_selector) ; kstart = kstart + 1
@@ -550,6 +553,7 @@ contains
          write(msg,'(I0,A,I0,A,I0,A)') conv, '/', nev, ' eigenvalues converged after ', krst, &
                            & ' Krylov-Schur restarts of the Arnoldi process.'
          call log_information(msg, this_module, this_procedure)
+         if (conv >= nev) exit krylovschur
          ! Krylov-Schur restarting procedure.
          krst  = krst + 1
          call krylov_schur(kstart, Xwrk, H, median_selector) ; kstart = kstart + 1
