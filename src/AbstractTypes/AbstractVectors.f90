@@ -1515,14 +1515,14 @@ contains
 
                   !> Check distributivity.
                   wrk1 = v
-                  wrk2 = v
+                  wrk2 = u
                   call wrk1%add(w)    ! v + w
-                  call wrk2%add(u)    ! u + v
+                  call wrk2%add(v)    ! u + v
 
                   call u%add(wrk1)    ! u + (v + w)
-                  call w%add(wrk2)    ! (u + v) + w
+                  call wrk2%add(w)    ! (u + v) + w
 
-                  call u%sub(w)
+                  call u%sub(wrk2)
                   error_norm = u%norm()
                   success = merge(.true., .false., error_norm <= tol)
 
@@ -1639,7 +1639,7 @@ contains
                 if (verb) call log_test_header(this_test)
 
                 do i = 1, ntrials_
-                  call u%rand()
+                  call u%rand(ifnorm=.true.)
                   v = u
                   !> Check identity.
                   call v%scal(one)
@@ -1662,14 +1662,19 @@ contains
                 class(abstract_vector_rsp), allocatable :: u, v
                 real(sp) :: a, b
                 character(len=*), parameter :: this_test = "scaling compatibility"
-                call random_number(a)
-                call random_number(b)
 
                 !> Generate random vectors.
                 allocate(u, v, source=x)
                 if (verb) call log_test_header(this_test)
 
                 do i = 1, ntrials_
+                  !> Generate random scalars.
+                  call random_number(a)
+                  a = 2.0_sp*a - 1.0_sp
+                  call random_number(a)
+                  b = 2.0_sp*a - 1.0_sp
+
+                  !> Generate random vector.
                   call u%rand(ifnorm=.true.)
                   v = u
 
@@ -1693,30 +1698,33 @@ contains
             end block scaling_compatibility
 
             scaling_distributivity: block
-                class(abstract_vector_rsp), allocatable :: u, v, w
+                class(abstract_vector_rsp), allocatable :: u, v, wrk1, wrk2
                 real(sp) :: a
                 character(len=*), parameter :: this_test = "scaling distributivity 1"
-                call random_number(a)
 
                 !> Generate random vectors.
-                allocate(u, v, w, source=x)
+                allocate(u, v, wrk1, wrk2, source=x)
                 if (verb) call log_test_header(this_test)
 
                 do i = 1, ntrials_
-                  call u%rand()
-                  call v%rand()
-                  w = u
+                  call random_number(a)
+                  a = 2.0_sp*a - 1.0_sp
 
+                  call u%rand(ifnorm=.true.)
+                  call v%rand(ifnorm=.true.)
+                  
                   !> Check distributivity.
-                  call w%add(v)
-                  call w%scal(a)
+                  wrk1 = u
+                  call wrk1%add(v)
+                  call wrk1%scal(a)
 
-                  call u%scal(a)
+                  wrk2 = u
+                  call wrk2%scal(a)
                   call v%scal(a)
-                  call v%add(u)
+                  call wrk2%add(v)
 
-                  call v%sub(w)
-                  error_norm = v%norm()
+                  call wrk1%sub(wrk2)
+                  error_norm = wrk1%norm()
                   success = merge(.true., .false., error_norm <= tol)
 
                   !> log information if verbose.
@@ -1734,15 +1742,17 @@ contains
                 class(abstract_vector_rsp), allocatable :: u, v
                 real(sp) :: a, b
                 character(len=*), parameter :: this_test = "scaling distributivity 2"
-                call random_number(a)
-                call random_number(b)
 
                 !> Generate random vector.
                 allocate(u, source=x)
                 if (verb) call log_test_header(this_test)
 
                 do i = 1, ntrials_
-                  call u%rand()
+                  call random_number(a)
+                  a = 2.0_sp*a - 1.0_sp
+                  call random_number(a)
+                  b = 2.0_sp*a - 1.0_sp
+                  call u%rand(ifnorm=.true.)
                   v = u
 
                   !> Check distributivity.
@@ -2009,14 +2019,14 @@ contains
 
                   !> Check distributivity.
                   wrk1 = v
-                  wrk2 = v
+                  wrk2 = u
                   call wrk1%add(w)    ! v + w
-                  call wrk2%add(u)    ! u + v
+                  call wrk2%add(v)    ! u + v
 
                   call u%add(wrk1)    ! u + (v + w)
-                  call w%add(wrk2)    ! (u + v) + w
+                  call wrk2%add(w)    ! (u + v) + w
 
-                  call u%sub(w)
+                  call u%sub(wrk2)
                   error_norm = u%norm()
                   success = merge(.true., .false., error_norm <= tol)
 
@@ -2133,7 +2143,7 @@ contains
                 if (verb) call log_test_header(this_test)
 
                 do i = 1, ntrials_
-                  call u%rand()
+                  call u%rand(ifnorm=.true.)
                   v = u
                   !> Check identity.
                   call v%scal(one)
@@ -2156,14 +2166,19 @@ contains
                 class(abstract_vector_rdp), allocatable :: u, v
                 real(dp) :: a, b
                 character(len=*), parameter :: this_test = "scaling compatibility"
-                call random_number(a)
-                call random_number(b)
 
                 !> Generate random vectors.
                 allocate(u, v, source=x)
                 if (verb) call log_test_header(this_test)
 
                 do i = 1, ntrials_
+                  !> Generate random scalars.
+                  call random_number(a)
+                  a = 2.0_dp*a - 1.0_dp
+                  call random_number(a)
+                  b = 2.0_dp*a - 1.0_dp
+
+                  !> Generate random vector.
                   call u%rand(ifnorm=.true.)
                   v = u
 
@@ -2187,30 +2202,33 @@ contains
             end block scaling_compatibility
 
             scaling_distributivity: block
-                class(abstract_vector_rdp), allocatable :: u, v, w
+                class(abstract_vector_rdp), allocatable :: u, v, wrk1, wrk2
                 real(dp) :: a
                 character(len=*), parameter :: this_test = "scaling distributivity 1"
-                call random_number(a)
 
                 !> Generate random vectors.
-                allocate(u, v, w, source=x)
+                allocate(u, v, wrk1, wrk2, source=x)
                 if (verb) call log_test_header(this_test)
 
                 do i = 1, ntrials_
-                  call u%rand()
-                  call v%rand()
-                  w = u
+                  call random_number(a)
+                  a = 2.0_dp*a - 1.0_dp
 
+                  call u%rand(ifnorm=.true.)
+                  call v%rand(ifnorm=.true.)
+                  
                   !> Check distributivity.
-                  call w%add(v)
-                  call w%scal(a)
+                  wrk1 = u
+                  call wrk1%add(v)
+                  call wrk1%scal(a)
 
-                  call u%scal(a)
+                  wrk2 = u
+                  call wrk2%scal(a)
                   call v%scal(a)
-                  call v%add(u)
+                  call wrk2%add(v)
 
-                  call v%sub(w)
-                  error_norm = v%norm()
+                  call wrk1%sub(wrk2)
+                  error_norm = wrk1%norm()
                   success = merge(.true., .false., error_norm <= tol)
 
                   !> log information if verbose.
@@ -2228,15 +2246,17 @@ contains
                 class(abstract_vector_rdp), allocatable :: u, v
                 real(dp) :: a, b
                 character(len=*), parameter :: this_test = "scaling distributivity 2"
-                call random_number(a)
-                call random_number(b)
 
                 !> Generate random vector.
                 allocate(u, source=x)
                 if (verb) call log_test_header(this_test)
 
                 do i = 1, ntrials_
-                  call u%rand()
+                  call random_number(a)
+                  a = 2.0_dp*a - 1.0_dp
+                  call random_number(a)
+                  b = 2.0_dp*a - 1.0_dp
+                  call u%rand(ifnorm=.true.)
                   v = u
 
                   !> Check distributivity.
@@ -2503,14 +2523,14 @@ contains
 
                   !> Check distributivity.
                   wrk1 = v
-                  wrk2 = v
+                  wrk2 = u
                   call wrk1%add(w)    ! v + w
-                  call wrk2%add(u)    ! u + v
+                  call wrk2%add(v)    ! u + v
 
                   call u%add(wrk1)    ! u + (v + w)
-                  call w%add(wrk2)    ! (u + v) + w
+                  call wrk2%add(w)    ! (u + v) + w
 
-                  call u%sub(w)
+                  call u%sub(wrk2)
                   error_norm = u%norm()
                   success = merge(.true., .false., error_norm <= tol)
 
@@ -2627,7 +2647,7 @@ contains
                 if (verb) call log_test_header(this_test)
 
                 do i = 1, ntrials_
-                  call u%rand()
+                  call u%rand(ifnorm=.true.)
                   v = u
                   !> Check identity.
                   call v%scal(one)
@@ -2651,16 +2671,21 @@ contains
                 complex(sp) :: a, b
                 character(len=*), parameter :: this_test = "scaling compatibility"
                 real(sp) :: c(2)
-                call random_number(c)
-                a = cmplx(c(1), c(2), kind=sp)
-                call random_number(c)
-                b = cmplx(c(1), c(2), kind=sp)
 
                 !> Generate random vectors.
                 allocate(u, v, source=x)
                 if (verb) call log_test_header(this_test)
 
                 do i = 1, ntrials_
+                  !> Generate random scalars.
+                  call random_number(c)
+                  a = cmplx(2.0_sp*c(1) - 1.0_sp, &
+                            2.0_sp*c(2) - 1.0_sp, kind=sp)
+                  call random_number(c)
+                  b = cmplx(2.0_sp*c(1) - 1.0_sp, &
+                            2.0_sp*c(2) - 1.0_sp, kind=sp)
+
+                  !> Generate random vector.
                   call u%rand(ifnorm=.true.)
                   v = u
 
@@ -2684,32 +2709,35 @@ contains
             end block scaling_compatibility
 
             scaling_distributivity: block
-                class(abstract_vector_csp), allocatable :: u, v, w
+                class(abstract_vector_csp), allocatable :: u, v, wrk1, wrk2
                 complex(sp) :: a
                 character(len=*), parameter :: this_test = "scaling distributivity 1"
                 real(sp) :: b(2)
-                call random_number(b)
-                a = cmplx(b(1), b(2), kind=sp)
 
                 !> Generate random vectors.
-                allocate(u, v, w, source=x)
+                allocate(u, v, wrk1, wrk2, source=x)
                 if (verb) call log_test_header(this_test)
 
                 do i = 1, ntrials_
-                  call u%rand()
-                  call v%rand()
-                  w = u
+                  call random_number(b)
+                  a = cmplx(2.0_sp*b(1) - 1.0_sp, &
+                            2.0_sp*b(2) - 1.0_sp, kind=sp)
 
+                  call u%rand(ifnorm=.true.)
+                  call v%rand(ifnorm=.true.)
+                  
                   !> Check distributivity.
-                  call w%add(v)
-                  call w%scal(a)
+                  wrk1 = u
+                  call wrk1%add(v)
+                  call wrk1%scal(a)
 
-                  call u%scal(a)
+                  wrk2 = u
+                  call wrk2%scal(a)
                   call v%scal(a)
-                  call v%add(u)
+                  call wrk2%add(v)
 
-                  call v%sub(w)
-                  error_norm = v%norm()
+                  call wrk1%sub(wrk2)
+                  error_norm = wrk1%norm()
                   success = merge(.true., .false., error_norm <= tol)
 
                   !> log information if verbose.
@@ -2728,17 +2756,19 @@ contains
                 complex(sp) :: a, b
                 character(len=*), parameter :: this_test = "scaling distributivity 2"
                 real(sp) :: c(2)
-                call random_number(c)
-                a = cmplx(c(1), c(2), kind=sp)
-                call random_number(c)
-                b = cmplx(c(1), c(2), kind=sp)
 
                 !> Generate random vector.
                 allocate(u, source=x)
                 if (verb) call log_test_header(this_test)
 
                 do i = 1, ntrials_
-                  call u%rand()
+                  call random_number(c)
+                  a = cmplx(2.0_sp*c(1) - 1.0_sp, &
+                            2.0_sp*c(2) - 1.0_sp, kind=sp)
+                  call random_number(c)
+                  b = cmplx(2.0_sp*c(1) - 1.0_sp, &
+                            2.0_sp*c(2) - 1.0_sp, kind=sp)
+                  call u%rand(ifnorm=.true.)
                   v = u
 
                   !> Check distributivity.
@@ -3005,14 +3035,14 @@ contains
 
                   !> Check distributivity.
                   wrk1 = v
-                  wrk2 = v
+                  wrk2 = u
                   call wrk1%add(w)    ! v + w
-                  call wrk2%add(u)    ! u + v
+                  call wrk2%add(v)    ! u + v
 
                   call u%add(wrk1)    ! u + (v + w)
-                  call w%add(wrk2)    ! (u + v) + w
+                  call wrk2%add(w)    ! (u + v) + w
 
-                  call u%sub(w)
+                  call u%sub(wrk2)
                   error_norm = u%norm()
                   success = merge(.true., .false., error_norm <= tol)
 
@@ -3129,7 +3159,7 @@ contains
                 if (verb) call log_test_header(this_test)
 
                 do i = 1, ntrials_
-                  call u%rand()
+                  call u%rand(ifnorm=.true.)
                   v = u
                   !> Check identity.
                   call v%scal(one)
@@ -3153,16 +3183,21 @@ contains
                 complex(dp) :: a, b
                 character(len=*), parameter :: this_test = "scaling compatibility"
                 real(dp) :: c(2)
-                call random_number(c)
-                a = cmplx(c(1), c(2), kind=dp)
-                call random_number(c)
-                b = cmplx(c(1), c(2), kind=dp)
 
                 !> Generate random vectors.
                 allocate(u, v, source=x)
                 if (verb) call log_test_header(this_test)
 
                 do i = 1, ntrials_
+                  !> Generate random scalars.
+                  call random_number(c)
+                  a = cmplx(2.0_dp*c(1) - 1.0_dp, &
+                            2.0_dp*c(2) - 1.0_dp, kind=dp)
+                  call random_number(c)
+                  b = cmplx(2.0_dp*c(1) - 1.0_dp, &
+                            2.0_dp*c(2) - 1.0_dp, kind=dp)
+
+                  !> Generate random vector.
                   call u%rand(ifnorm=.true.)
                   v = u
 
@@ -3186,32 +3221,35 @@ contains
             end block scaling_compatibility
 
             scaling_distributivity: block
-                class(abstract_vector_cdp), allocatable :: u, v, w
+                class(abstract_vector_cdp), allocatable :: u, v, wrk1, wrk2
                 complex(dp) :: a
                 character(len=*), parameter :: this_test = "scaling distributivity 1"
                 real(dp) :: b(2)
-                call random_number(b)
-                a = cmplx(b(1), b(2), kind=dp)
 
                 !> Generate random vectors.
-                allocate(u, v, w, source=x)
+                allocate(u, v, wrk1, wrk2, source=x)
                 if (verb) call log_test_header(this_test)
 
                 do i = 1, ntrials_
-                  call u%rand()
-                  call v%rand()
-                  w = u
+                  call random_number(b)
+                  a = cmplx(2.0_dp*b(1) - 1.0_dp, &
+                            2.0_dp*b(2) - 1.0_dp, kind=dp)
 
+                  call u%rand(ifnorm=.true.)
+                  call v%rand(ifnorm=.true.)
+                  
                   !> Check distributivity.
-                  call w%add(v)
-                  call w%scal(a)
+                  wrk1 = u
+                  call wrk1%add(v)
+                  call wrk1%scal(a)
 
-                  call u%scal(a)
+                  wrk2 = u
+                  call wrk2%scal(a)
                   call v%scal(a)
-                  call v%add(u)
+                  call wrk2%add(v)
 
-                  call v%sub(w)
-                  error_norm = v%norm()
+                  call wrk1%sub(wrk2)
+                  error_norm = wrk1%norm()
                   success = merge(.true., .false., error_norm <= tol)
 
                   !> log information if verbose.
@@ -3230,17 +3268,19 @@ contains
                 complex(dp) :: a, b
                 character(len=*), parameter :: this_test = "scaling distributivity 2"
                 real(dp) :: c(2)
-                call random_number(c)
-                a = cmplx(c(1), c(2), kind=dp)
-                call random_number(c)
-                b = cmplx(c(1), c(2), kind=dp)
 
                 !> Generate random vector.
                 allocate(u, source=x)
                 if (verb) call log_test_header(this_test)
 
                 do i = 1, ntrials_
-                  call u%rand()
+                  call random_number(c)
+                  a = cmplx(2.0_dp*c(1) - 1.0_dp, &
+                            2.0_dp*c(2) - 1.0_dp, kind=dp)
+                  call random_number(c)
+                  b = cmplx(2.0_dp*c(1) - 1.0_dp, &
+                            2.0_dp*c(2) - 1.0_dp, kind=dp)
+                  call u%rand(ifnorm=.true.)
                   v = u
 
                   !> Check distributivity.

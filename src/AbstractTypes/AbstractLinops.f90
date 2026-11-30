@@ -693,11 +693,11 @@ contains
       if ( count_old /= 0 .or. counter_ /= 0) then
         if (trans) then
             write(msg,'(A,I0,A,I0,A)') 'Total number of rmatvecs: ', count_old, '. Resetting counter to ', counter_, '.'
-            call log_message(msg, this_module, 'reset_counter('//trim(procedure)//')')
+            call log_debug(msg, this_module, 'reset_counter('//trim(procedure)//')')
             self%rmatvec_counter = counter_
         else
             write(msg,'(A,I0,A,I0,A)') 'Total number of matvecs: ', count_old, '. Resetting counter to ', counter_, '.'
-            call log_message(msg, this_module, 'reset_counter('//trim(procedure)//')')
+            call log_debug(msg, this_module, 'reset_counter('//trim(procedure)//')')
             self%matvec_counter = counter_
         end if
       end if
@@ -1683,7 +1683,8 @@ contains
     !-----      UTILITY FUNCTIONS     -----
     !--------------------------------------
 
-    logical function verify_linop_axioms_rsp(A, x, ntrials, tolerance, test_zero_map, test_adjoint, verbose) result(success)
+    logical function verify_linop_axioms_rsp(A, x, ntrials, tolerance, adj_tolerance, test_zero_map, &
+                                                   test_adjoint, verbose, stop_on_failure, max_errors) result(success)
         implicit none(type, external)
         class(abstract_linop_rsp), intent(inout) :: A
         !! Linear operator whose implementation needs to be tested.
@@ -1693,16 +1694,25 @@ contains
         !! Number of random samples generated for the tests.
         real(sp), optional, intent(in) :: tolerance
         !! Tolerance used for the axiom checks.
+        real(sp), optional, intent(in) :: adj_tolerance
+        !! Tolerance used for the adjoint axiom checks.
         logical, optional, intent(in) :: test_zero_map
         !! Verify explicitly that the operator maps x = 0 to 0? (Default: .true.)
         logical, optional, intent(in) :: test_adjoint
         !! Verify also the adjoint consistency `<A u, v> = <u, A^H v>`? (Default: .true.)
         logical, optional, intent(in) :: verbose
         !! Print information about each test? (Default: .false.)
+        logical, optional, intent(in) :: stop_on_failure
+        !! Skip the remaining checks after the first failure? (Default: .true.)
+        real(sp), optional, intent(out) :: max_errors(4)
+        !! Max error over all trials for: additivity, homogeneity, zero map, adjoint (-1 = not run).
 
         integer :: ntrials_, i
         logical :: test_zero_map_, test_adjoint_, verb
-        real(sp) :: tol, error_norm, scale
+        real(sp) :: tol, adj_tol, error_norm, scale
+        logical :: stop_
+        integer :: fail_trial
+        real(sp) :: max_err(4) ! one for each test
         character(len=128) :: failed_test
         character(len=256) :: msg
 
@@ -1711,12 +1721,16 @@ contains
         !> Deals with optional arguments.
         ntrials_ = optval(ntrials, 10)
         tol = optval(tolerance, 10.0_sp**(-(precision(1.0_sp)-1)))
+        adj_tol = optval(adj_tolerance, tol)
         test_zero_map_ = optval(test_zero_map, .true.)
         test_adjoint_ = optval(test_adjoint, .true.)
         verb = optval(verbose, .false.)
-
+        stop_ = optval(stop_on_failure, .true.)
+        max_err = -1.0_sp ! default: not run
+        
         !> Run each test ntrials_ times before moving on to the next one.
         success = .true.
+        fail_trial = 0
         failed_test = ''
         error_norm = 0.0_sp
         i = 0
@@ -1729,14 +1743,15 @@ contains
             additivity: block
                 class(abstract_vector_rsp), allocatable :: u, v, Au, Av, Auv
                 character(len=*), parameter :: this_test = 'additivity'
+                integer, parameter          :: test_id = 1
 
                 allocate(u, v, Au, Av, Auv, source=x)
-                if (verb) call log_test_header(this_test)
+                if (verb) call log_test_header(this_test, tol)
 
                 do i = 1, ntrials_
                   !> Generate random vectors.
-                  call u%rand()
-                  call v%rand()
+                  call u%rand(ifnorm=.true.)
+                  call v%rand(ifnorm=.true.)
 
                   !> Check additivity.
                   call A%apply_matvec(u, Au)
@@ -1749,15 +1764,9 @@ contains
 
                   call Auv%sub(Au)
                   error_norm = Auv%norm() / max(scale, one_rsp)
-                  success = merge(.true., .false., error_norm <= tol)
-
+                  
                   if (verb) call log_trial(i, error_norm)
-
-                  !> Exit if the test fails.
-                  if (.not. success) then
-                     failed_test = this_test
-                     exit tests
-                  end if
+                  if (record(test_id, this_test, tol)) exit tests
                 end do
                 !> Clean up.
                 deallocate(u, v, Au, Av, Auv)
@@ -1770,13 +1779,14 @@ contains
                 class(abstract_vector_rsp), allocatable :: u, Au, Aau
                 real(sp) :: alpha
                 character(len=*), parameter :: this_test = 'homogeneity'
+                integer, parameter          :: test_id = 2
 
                 allocate(u, Au, Aau, source=x)
-                if (verb) call log_test_header(this_test)
+                if (verb) call log_test_header(this_test, tol)
 
                 do i = 1, ntrials_
                   !> Generate random vectors.
-                  call u%rand()
+                  call u%rand(ifnorm=.true.)
                   !> generate the identical non-trivial alpha on all ranks
                   alpha = (-1.0_sp)**i * (1.0_sp + real(i,sp))
 
@@ -1789,15 +1799,9 @@ contains
 
                   call Aau%sub(Au)
                   error_norm = Aau%norm() / max(scale, one_rsp)
-                  success = merge(.true., .false., error_norm <= tol)
 
                   if (verb) call log_trial(i, error_norm)
-
-                  !> Exit if the test fails.
-                  if (.not. success) then
-                     failed_test = this_test
-                     exit tests
-                  end if
+                  if (record(test_id, this_test, tol)) exit tests
                 end do
                 !> Clean up.
                 deallocate(u, Au, Aau)
@@ -1810,23 +1814,18 @@ contains
                 zero_to_zero: block
                   class(abstract_vector_rsp), allocatable :: u, Au
                   character(len=*), parameter :: this_test = 'zero -> zero'
+                  integer, parameter          :: test_id = 3
 
                   allocate(u, Au, source=x)
-                  if (verb) call log_test_header(this_test)
+                  if (verb) call log_test_header(this_test, tol)
 
                   do i = 1, ntrials_
                      call u%zero()
                      call A%apply_matvec(u, Au)
                      error_norm = Au%norm()
-                     success = merge(.true., .false., error_norm <= tol)
 
                      if (verb) call log_trial(i, error_norm)
-
-                     !> Exit if the test fails.
-                     if (.not. success) then
-                        failed_test = this_test
-                        exit tests
-                     end if
+                     if (record(test_id, this_test, tol)) exit tests
                   end do
                   !> Clean up.
                   deallocate(u, Au)
@@ -1842,18 +1841,19 @@ contains
                   class(abstract_vector_rsp), allocatable :: wrk, u, v, Au, Av
                   real(sp) :: lhs, rhs
                   character(len=*), parameter :: this_test = 'adjoint consistency'
+                  integer, parameter          :: test_id = 4
 
                   !> Generate random vectors.
                   allocate(wrk, u, v, Au, Av, source=x)
-                  if (verb) call log_test_header(this_test)
+                  if (verb) call log_test_header(this_test, adj_tol)
 
                   do i = 1, ntrials_
                      !> Generate random vectors.
                      !> Ensure that the BCs are imposed by applying the operator
                      !> (the rand function may not enforce (all) BCs).
-                     call wrk%rand()
+                     call wrk%rand(ifnorm=.true.)
                      call A%apply_matvec(wrk, u)
-                     call wrk%rand()
+                     call wrk%rand(ifnorm=.true.)
                      call A%apply_matvec(wrk, v)
       
                      !> Check adjoint consistency.
@@ -1863,15 +1863,9 @@ contains
                      lhs = Au%dot(v)                 ! < A A u,     A v>
                      rhs = u%dot(Av)                 ! <   A u, A^H A v >
                      error_norm = abs(lhs - rhs) / max(scale, one_rsp)
-                     success = merge(.true., .false., error_norm <= tol)
 
                      if (verb) call log_trial(i, error_norm)
-      
-                     !> Exit if the test fails.
-                     if (.not. success) then
-                        failed_test = this_test
-                        exit tests
-                     end if
+                     if (record(test_id, this_test, adj_tol)) exit tests
                   end do
                   !> Clean up.
                   deallocate(wrk, u, v, Au, Av)
@@ -1880,22 +1874,27 @@ contains
 
         end block tests
 
+        if (present(max_errors)) max_errors = max_err
         if (success) then
             write(msg, '(A,I0,A)') 'All linop axioms verified (', ntrials_, ' trials).'
             call log_information(msg, this_module, this_procedure)
         else
-            write(msg, '(A,I0,A)') 'Linop axiom check FAILED at trial ', i, ', test: '//trim(failed_test)
-            call log_message(msg, this_module, this_procedure)
-            write(msg, '(A,ES12.5,A,ES12.5)') 'error_norm = ', error_norm, ' > tol = ', tol
-            call log_message(msg, this_module, this_procedure)
+            write(msg, '(A,I0,A)') 'Linop axiom check FAILED at trial ', fail_trial, ', test: '//trim(failed_test)
+            call log_warning(msg, this_module, this_procedure)
         end if
+        write(msg, '(A,4ES12.4)') 'tolerance  : ', tol, tol, tol, adj_tol
+        if (verb) call log_message(msg, this_module, this_procedure)
+        write(msg, '(A,4ES12.4)') 'max errors : ', max_err
+        if (verb) call log_message(msg, this_module, this_procedure)
 
     contains
 
-      subroutine log_test_header(test_name)
+      subroutine log_test_header(test_name, tol)
+         use stdlib_strings, only: padr
          !! Prints the test name and tolerance, followed by the column header.
          character(len=*), intent(in) :: test_name
-         write(msg, '(A,A,A,ES12.5)') 'Test ', test_name, ', tolerance: ', tol
+         real(sp), intent(in) :: tol
+         write(msg, '(A,A30,A,ES10.2)') 'Test ', padr(test_name,30), 'tol = ', tol
          call log_message(msg)
          write(msg, '(3X,A5,2X,A12)') 'trial', 'error norm'
          call log_message(msg)
@@ -1909,9 +1908,27 @@ contains
          call log_message(msg)
       end subroutine log_trial
 
+      logical function record(itest, name, tol) result(abort)
+         !! Track the max error per test; flag the first failure; abort only if requested.
+         integer,          intent(in) :: itest
+         character(len=*), intent(in) :: name
+         real(sp),   intent(in) :: tol
+         max_err(itest) = max(max_err(itest), error_norm)
+         abort = .false.
+         if (error_norm > tol) then
+            if (success) then            ! keep the first failure
+               failed_test = name
+               fail_trial  = i
+            end if
+            success = .false.
+            abort   = stop_
+         end if
+      end function record
+
     end function verify_linop_axioms_rsp
 
-    logical function verify_linop_axioms_rdp(A, x, ntrials, tolerance, test_zero_map, test_adjoint, verbose) result(success)
+    logical function verify_linop_axioms_rdp(A, x, ntrials, tolerance, adj_tolerance, test_zero_map, &
+                                                   test_adjoint, verbose, stop_on_failure, max_errors) result(success)
         implicit none(type, external)
         class(abstract_linop_rdp), intent(inout) :: A
         !! Linear operator whose implementation needs to be tested.
@@ -1921,16 +1938,25 @@ contains
         !! Number of random samples generated for the tests.
         real(dp), optional, intent(in) :: tolerance
         !! Tolerance used for the axiom checks.
+        real(dp), optional, intent(in) :: adj_tolerance
+        !! Tolerance used for the adjoint axiom checks.
         logical, optional, intent(in) :: test_zero_map
         !! Verify explicitly that the operator maps x = 0 to 0? (Default: .true.)
         logical, optional, intent(in) :: test_adjoint
         !! Verify also the adjoint consistency `<A u, v> = <u, A^H v>`? (Default: .true.)
         logical, optional, intent(in) :: verbose
         !! Print information about each test? (Default: .false.)
+        logical, optional, intent(in) :: stop_on_failure
+        !! Skip the remaining checks after the first failure? (Default: .true.)
+        real(dp), optional, intent(out) :: max_errors(4)
+        !! Max error over all trials for: additivity, homogeneity, zero map, adjoint (-1 = not run).
 
         integer :: ntrials_, i
         logical :: test_zero_map_, test_adjoint_, verb
-        real(dp) :: tol, error_norm, scale
+        real(dp) :: tol, adj_tol, error_norm, scale
+        logical :: stop_
+        integer :: fail_trial
+        real(dp) :: max_err(4) ! one for each test
         character(len=128) :: failed_test
         character(len=256) :: msg
 
@@ -1939,12 +1965,16 @@ contains
         !> Deals with optional arguments.
         ntrials_ = optval(ntrials, 10)
         tol = optval(tolerance, 10.0_dp**(-(precision(1.0_dp)-1)))
+        adj_tol = optval(adj_tolerance, tol)
         test_zero_map_ = optval(test_zero_map, .true.)
         test_adjoint_ = optval(test_adjoint, .true.)
         verb = optval(verbose, .false.)
-
+        stop_ = optval(stop_on_failure, .true.)
+        max_err = -1.0_dp ! default: not run
+        
         !> Run each test ntrials_ times before moving on to the next one.
         success = .true.
+        fail_trial = 0
         failed_test = ''
         error_norm = 0.0_dp
         i = 0
@@ -1957,14 +1987,15 @@ contains
             additivity: block
                 class(abstract_vector_rdp), allocatable :: u, v, Au, Av, Auv
                 character(len=*), parameter :: this_test = 'additivity'
+                integer, parameter          :: test_id = 1
 
                 allocate(u, v, Au, Av, Auv, source=x)
-                if (verb) call log_test_header(this_test)
+                if (verb) call log_test_header(this_test, tol)
 
                 do i = 1, ntrials_
                   !> Generate random vectors.
-                  call u%rand()
-                  call v%rand()
+                  call u%rand(ifnorm=.true.)
+                  call v%rand(ifnorm=.true.)
 
                   !> Check additivity.
                   call A%apply_matvec(u, Au)
@@ -1977,15 +2008,9 @@ contains
 
                   call Auv%sub(Au)
                   error_norm = Auv%norm() / max(scale, one_rdp)
-                  success = merge(.true., .false., error_norm <= tol)
-
+                  
                   if (verb) call log_trial(i, error_norm)
-
-                  !> Exit if the test fails.
-                  if (.not. success) then
-                     failed_test = this_test
-                     exit tests
-                  end if
+                  if (record(test_id, this_test, tol)) exit tests
                 end do
                 !> Clean up.
                 deallocate(u, v, Au, Av, Auv)
@@ -1998,13 +2023,14 @@ contains
                 class(abstract_vector_rdp), allocatable :: u, Au, Aau
                 real(dp) :: alpha
                 character(len=*), parameter :: this_test = 'homogeneity'
+                integer, parameter          :: test_id = 2
 
                 allocate(u, Au, Aau, source=x)
-                if (verb) call log_test_header(this_test)
+                if (verb) call log_test_header(this_test, tol)
 
                 do i = 1, ntrials_
                   !> Generate random vectors.
-                  call u%rand()
+                  call u%rand(ifnorm=.true.)
                   !> generate the identical non-trivial alpha on all ranks
                   alpha = (-1.0_dp)**i * (1.0_dp + real(i,dp))
 
@@ -2017,15 +2043,9 @@ contains
 
                   call Aau%sub(Au)
                   error_norm = Aau%norm() / max(scale, one_rdp)
-                  success = merge(.true., .false., error_norm <= tol)
 
                   if (verb) call log_trial(i, error_norm)
-
-                  !> Exit if the test fails.
-                  if (.not. success) then
-                     failed_test = this_test
-                     exit tests
-                  end if
+                  if (record(test_id, this_test, tol)) exit tests
                 end do
                 !> Clean up.
                 deallocate(u, Au, Aau)
@@ -2038,23 +2058,18 @@ contains
                 zero_to_zero: block
                   class(abstract_vector_rdp), allocatable :: u, Au
                   character(len=*), parameter :: this_test = 'zero -> zero'
+                  integer, parameter          :: test_id = 3
 
                   allocate(u, Au, source=x)
-                  if (verb) call log_test_header(this_test)
+                  if (verb) call log_test_header(this_test, tol)
 
                   do i = 1, ntrials_
                      call u%zero()
                      call A%apply_matvec(u, Au)
                      error_norm = Au%norm()
-                     success = merge(.true., .false., error_norm <= tol)
 
                      if (verb) call log_trial(i, error_norm)
-
-                     !> Exit if the test fails.
-                     if (.not. success) then
-                        failed_test = this_test
-                        exit tests
-                     end if
+                     if (record(test_id, this_test, tol)) exit tests
                   end do
                   !> Clean up.
                   deallocate(u, Au)
@@ -2070,18 +2085,19 @@ contains
                   class(abstract_vector_rdp), allocatable :: wrk, u, v, Au, Av
                   real(dp) :: lhs, rhs
                   character(len=*), parameter :: this_test = 'adjoint consistency'
+                  integer, parameter          :: test_id = 4
 
                   !> Generate random vectors.
                   allocate(wrk, u, v, Au, Av, source=x)
-                  if (verb) call log_test_header(this_test)
+                  if (verb) call log_test_header(this_test, adj_tol)
 
                   do i = 1, ntrials_
                      !> Generate random vectors.
                      !> Ensure that the BCs are imposed by applying the operator
                      !> (the rand function may not enforce (all) BCs).
-                     call wrk%rand()
+                     call wrk%rand(ifnorm=.true.)
                      call A%apply_matvec(wrk, u)
-                     call wrk%rand()
+                     call wrk%rand(ifnorm=.true.)
                      call A%apply_matvec(wrk, v)
       
                      !> Check adjoint consistency.
@@ -2091,15 +2107,9 @@ contains
                      lhs = Au%dot(v)                 ! < A A u,     A v>
                      rhs = u%dot(Av)                 ! <   A u, A^H A v >
                      error_norm = abs(lhs - rhs) / max(scale, one_rdp)
-                     success = merge(.true., .false., error_norm <= tol)
 
                      if (verb) call log_trial(i, error_norm)
-      
-                     !> Exit if the test fails.
-                     if (.not. success) then
-                        failed_test = this_test
-                        exit tests
-                     end if
+                     if (record(test_id, this_test, adj_tol)) exit tests
                   end do
                   !> Clean up.
                   deallocate(wrk, u, v, Au, Av)
@@ -2108,22 +2118,27 @@ contains
 
         end block tests
 
+        if (present(max_errors)) max_errors = max_err
         if (success) then
             write(msg, '(A,I0,A)') 'All linop axioms verified (', ntrials_, ' trials).'
             call log_information(msg, this_module, this_procedure)
         else
-            write(msg, '(A,I0,A)') 'Linop axiom check FAILED at trial ', i, ', test: '//trim(failed_test)
-            call log_message(msg, this_module, this_procedure)
-            write(msg, '(A,ES12.5,A,ES12.5)') 'error_norm = ', error_norm, ' > tol = ', tol
-            call log_message(msg, this_module, this_procedure)
+            write(msg, '(A,I0,A)') 'Linop axiom check FAILED at trial ', fail_trial, ', test: '//trim(failed_test)
+            call log_warning(msg, this_module, this_procedure)
         end if
+        write(msg, '(A,4ES12.4)') 'tolerance  : ', tol, tol, tol, adj_tol
+        if (verb) call log_message(msg, this_module, this_procedure)
+        write(msg, '(A,4ES12.4)') 'max errors : ', max_err
+        if (verb) call log_message(msg, this_module, this_procedure)
 
     contains
 
-      subroutine log_test_header(test_name)
+      subroutine log_test_header(test_name, tol)
+         use stdlib_strings, only: padr
          !! Prints the test name and tolerance, followed by the column header.
          character(len=*), intent(in) :: test_name
-         write(msg, '(A,A,A,ES12.5)') 'Test ', test_name, ', tolerance: ', tol
+         real(dp), intent(in) :: tol
+         write(msg, '(A,A30,A,ES10.2)') 'Test ', padr(test_name,30), 'tol = ', tol
          call log_message(msg)
          write(msg, '(3X,A5,2X,A12)') 'trial', 'error norm'
          call log_message(msg)
@@ -2137,9 +2152,27 @@ contains
          call log_message(msg)
       end subroutine log_trial
 
+      logical function record(itest, name, tol) result(abort)
+         !! Track the max error per test; flag the first failure; abort only if requested.
+         integer,          intent(in) :: itest
+         character(len=*), intent(in) :: name
+         real(dp),   intent(in) :: tol
+         max_err(itest) = max(max_err(itest), error_norm)
+         abort = .false.
+         if (error_norm > tol) then
+            if (success) then            ! keep the first failure
+               failed_test = name
+               fail_trial  = i
+            end if
+            success = .false.
+            abort   = stop_
+         end if
+      end function record
+
     end function verify_linop_axioms_rdp
 
-    logical function verify_linop_axioms_csp(A, x, ntrials, tolerance, test_zero_map, test_adjoint, verbose) result(success)
+    logical function verify_linop_axioms_csp(A, x, ntrials, tolerance, adj_tolerance, test_zero_map, &
+                                                   test_adjoint, verbose, stop_on_failure, max_errors) result(success)
         implicit none(type, external)
         class(abstract_linop_csp), intent(inout) :: A
         !! Linear operator whose implementation needs to be tested.
@@ -2149,16 +2182,25 @@ contains
         !! Number of random samples generated for the tests.
         real(sp), optional, intent(in) :: tolerance
         !! Tolerance used for the axiom checks.
+        real(sp), optional, intent(in) :: adj_tolerance
+        !! Tolerance used for the adjoint axiom checks.
         logical, optional, intent(in) :: test_zero_map
         !! Verify explicitly that the operator maps x = 0 to 0? (Default: .true.)
         logical, optional, intent(in) :: test_adjoint
         !! Verify also the adjoint consistency `<A u, v> = <u, A^H v>`? (Default: .true.)
         logical, optional, intent(in) :: verbose
         !! Print information about each test? (Default: .false.)
+        logical, optional, intent(in) :: stop_on_failure
+        !! Skip the remaining checks after the first failure? (Default: .true.)
+        real(sp), optional, intent(out) :: max_errors(4)
+        !! Max error over all trials for: additivity, homogeneity, zero map, adjoint (-1 = not run).
 
         integer :: ntrials_, i
         logical :: test_zero_map_, test_adjoint_, verb
-        real(sp) :: tol, error_norm, scale
+        real(sp) :: tol, adj_tol, error_norm, scale
+        logical :: stop_
+        integer :: fail_trial
+        real(sp) :: max_err(4) ! one for each test
         character(len=128) :: failed_test
         character(len=256) :: msg
 
@@ -2167,12 +2209,16 @@ contains
         !> Deals with optional arguments.
         ntrials_ = optval(ntrials, 10)
         tol = optval(tolerance, 10.0_sp**(-(precision(1.0_sp)-1)))
+        adj_tol = optval(adj_tolerance, tol)
         test_zero_map_ = optval(test_zero_map, .true.)
         test_adjoint_ = optval(test_adjoint, .true.)
         verb = optval(verbose, .false.)
-
+        stop_ = optval(stop_on_failure, .true.)
+        max_err = -1.0_sp ! default: not run
+        
         !> Run each test ntrials_ times before moving on to the next one.
         success = .true.
+        fail_trial = 0
         failed_test = ''
         error_norm = 0.0_sp
         i = 0
@@ -2185,14 +2231,15 @@ contains
             additivity: block
                 class(abstract_vector_csp), allocatable :: u, v, Au, Av, Auv
                 character(len=*), parameter :: this_test = 'additivity'
+                integer, parameter          :: test_id = 1
 
                 allocate(u, v, Au, Av, Auv, source=x)
-                if (verb) call log_test_header(this_test)
+                if (verb) call log_test_header(this_test, tol)
 
                 do i = 1, ntrials_
                   !> Generate random vectors.
-                  call u%rand()
-                  call v%rand()
+                  call u%rand(ifnorm=.true.)
+                  call v%rand(ifnorm=.true.)
 
                   !> Check additivity.
                   call A%apply_matvec(u, Au)
@@ -2205,15 +2252,9 @@ contains
 
                   call Auv%sub(Au)
                   error_norm = Auv%norm() / max(scale, one_rsp)
-                  success = merge(.true., .false., error_norm <= tol)
-
+                  
                   if (verb) call log_trial(i, error_norm)
-
-                  !> Exit if the test fails.
-                  if (.not. success) then
-                     failed_test = this_test
-                     exit tests
-                  end if
+                  if (record(test_id, this_test, tol)) exit tests
                 end do
                 !> Clean up.
                 deallocate(u, v, Au, Av, Auv)
@@ -2226,13 +2267,14 @@ contains
                 class(abstract_vector_csp), allocatable :: u, Au, Aau
                 complex(sp) :: alpha
                 character(len=*), parameter :: this_test = 'homogeneity'
+                integer, parameter          :: test_id = 2
 
                 allocate(u, Au, Aau, source=x)
-                if (verb) call log_test_header(this_test)
+                if (verb) call log_test_header(this_test, tol)
 
                 do i = 1, ntrials_
                   !> Generate random vectors.
-                  call u%rand()
+                  call u%rand(ifnorm=.true.)
                   !> generate the identical non-trivial alpha on all ranks
                   alpha = cmplx(1.0_sp + real(i,sp), -0.5_sp*real(i,sp), sp)
 
@@ -2245,15 +2287,9 @@ contains
 
                   call Aau%sub(Au)
                   error_norm = Aau%norm() / max(scale, one_rsp)
-                  success = merge(.true., .false., error_norm <= tol)
 
                   if (verb) call log_trial(i, error_norm)
-
-                  !> Exit if the test fails.
-                  if (.not. success) then
-                     failed_test = this_test
-                     exit tests
-                  end if
+                  if (record(test_id, this_test, tol)) exit tests
                 end do
                 !> Clean up.
                 deallocate(u, Au, Aau)
@@ -2266,23 +2302,18 @@ contains
                 zero_to_zero: block
                   class(abstract_vector_csp), allocatable :: u, Au
                   character(len=*), parameter :: this_test = 'zero -> zero'
+                  integer, parameter          :: test_id = 3
 
                   allocate(u, Au, source=x)
-                  if (verb) call log_test_header(this_test)
+                  if (verb) call log_test_header(this_test, tol)
 
                   do i = 1, ntrials_
                      call u%zero()
                      call A%apply_matvec(u, Au)
                      error_norm = Au%norm()
-                     success = merge(.true., .false., error_norm <= tol)
 
                      if (verb) call log_trial(i, error_norm)
-
-                     !> Exit if the test fails.
-                     if (.not. success) then
-                        failed_test = this_test
-                        exit tests
-                     end if
+                     if (record(test_id, this_test, tol)) exit tests
                   end do
                   !> Clean up.
                   deallocate(u, Au)
@@ -2298,18 +2329,19 @@ contains
                   class(abstract_vector_csp), allocatable :: wrk, u, v, Au, Av
                   complex(sp) :: lhs, rhs
                   character(len=*), parameter :: this_test = 'adjoint consistency'
+                  integer, parameter          :: test_id = 4
 
                   !> Generate random vectors.
                   allocate(wrk, u, v, Au, Av, source=x)
-                  if (verb) call log_test_header(this_test)
+                  if (verb) call log_test_header(this_test, adj_tol)
 
                   do i = 1, ntrials_
                      !> Generate random vectors.
                      !> Ensure that the BCs are imposed by applying the operator
                      !> (the rand function may not enforce (all) BCs).
-                     call wrk%rand()
+                     call wrk%rand(ifnorm=.true.)
                      call A%apply_matvec(wrk, u)
-                     call wrk%rand()
+                     call wrk%rand(ifnorm=.true.)
                      call A%apply_matvec(wrk, v)
       
                      !> Check adjoint consistency.
@@ -2319,15 +2351,9 @@ contains
                      lhs = Au%dot(v)                 ! < A A u,     A v>
                      rhs = u%dot(Av)                 ! <   A u, A^H A v >
                      error_norm = abs(lhs - rhs) / max(scale, one_rsp)
-                     success = merge(.true., .false., error_norm <= tol)
 
                      if (verb) call log_trial(i, error_norm)
-      
-                     !> Exit if the test fails.
-                     if (.not. success) then
-                        failed_test = this_test
-                        exit tests
-                     end if
+                     if (record(test_id, this_test, adj_tol)) exit tests
                   end do
                   !> Clean up.
                   deallocate(wrk, u, v, Au, Av)
@@ -2336,22 +2362,27 @@ contains
 
         end block tests
 
+        if (present(max_errors)) max_errors = max_err
         if (success) then
             write(msg, '(A,I0,A)') 'All linop axioms verified (', ntrials_, ' trials).'
             call log_information(msg, this_module, this_procedure)
         else
-            write(msg, '(A,I0,A)') 'Linop axiom check FAILED at trial ', i, ', test: '//trim(failed_test)
-            call log_message(msg, this_module, this_procedure)
-            write(msg, '(A,ES12.5,A,ES12.5)') 'error_norm = ', error_norm, ' > tol = ', tol
-            call log_message(msg, this_module, this_procedure)
+            write(msg, '(A,I0,A)') 'Linop axiom check FAILED at trial ', fail_trial, ', test: '//trim(failed_test)
+            call log_warning(msg, this_module, this_procedure)
         end if
+        write(msg, '(A,4ES12.4)') 'tolerance  : ', tol, tol, tol, adj_tol
+        if (verb) call log_message(msg, this_module, this_procedure)
+        write(msg, '(A,4ES12.4)') 'max errors : ', max_err
+        if (verb) call log_message(msg, this_module, this_procedure)
 
     contains
 
-      subroutine log_test_header(test_name)
+      subroutine log_test_header(test_name, tol)
+         use stdlib_strings, only: padr
          !! Prints the test name and tolerance, followed by the column header.
          character(len=*), intent(in) :: test_name
-         write(msg, '(A,A,A,ES12.5)') 'Test ', test_name, ', tolerance: ', tol
+         real(sp), intent(in) :: tol
+         write(msg, '(A,A30,A,ES10.2)') 'Test ', padr(test_name,30), 'tol = ', tol
          call log_message(msg)
          write(msg, '(3X,A5,2X,A12)') 'trial', 'error norm'
          call log_message(msg)
@@ -2365,9 +2396,27 @@ contains
          call log_message(msg)
       end subroutine log_trial
 
+      logical function record(itest, name, tol) result(abort)
+         !! Track the max error per test; flag the first failure; abort only if requested.
+         integer,          intent(in) :: itest
+         character(len=*), intent(in) :: name
+         real(sp),   intent(in) :: tol
+         max_err(itest) = max(max_err(itest), error_norm)
+         abort = .false.
+         if (error_norm > tol) then
+            if (success) then            ! keep the first failure
+               failed_test = name
+               fail_trial  = i
+            end if
+            success = .false.
+            abort   = stop_
+         end if
+      end function record
+
     end function verify_linop_axioms_csp
 
-    logical function verify_linop_axioms_cdp(A, x, ntrials, tolerance, test_zero_map, test_adjoint, verbose) result(success)
+    logical function verify_linop_axioms_cdp(A, x, ntrials, tolerance, adj_tolerance, test_zero_map, &
+                                                   test_adjoint, verbose, stop_on_failure, max_errors) result(success)
         implicit none(type, external)
         class(abstract_linop_cdp), intent(inout) :: A
         !! Linear operator whose implementation needs to be tested.
@@ -2377,16 +2426,25 @@ contains
         !! Number of random samples generated for the tests.
         real(dp), optional, intent(in) :: tolerance
         !! Tolerance used for the axiom checks.
+        real(dp), optional, intent(in) :: adj_tolerance
+        !! Tolerance used for the adjoint axiom checks.
         logical, optional, intent(in) :: test_zero_map
         !! Verify explicitly that the operator maps x = 0 to 0? (Default: .true.)
         logical, optional, intent(in) :: test_adjoint
         !! Verify also the adjoint consistency `<A u, v> = <u, A^H v>`? (Default: .true.)
         logical, optional, intent(in) :: verbose
         !! Print information about each test? (Default: .false.)
+        logical, optional, intent(in) :: stop_on_failure
+        !! Skip the remaining checks after the first failure? (Default: .true.)
+        real(dp), optional, intent(out) :: max_errors(4)
+        !! Max error over all trials for: additivity, homogeneity, zero map, adjoint (-1 = not run).
 
         integer :: ntrials_, i
         logical :: test_zero_map_, test_adjoint_, verb
-        real(dp) :: tol, error_norm, scale
+        real(dp) :: tol, adj_tol, error_norm, scale
+        logical :: stop_
+        integer :: fail_trial
+        real(dp) :: max_err(4) ! one for each test
         character(len=128) :: failed_test
         character(len=256) :: msg
 
@@ -2395,12 +2453,16 @@ contains
         !> Deals with optional arguments.
         ntrials_ = optval(ntrials, 10)
         tol = optval(tolerance, 10.0_dp**(-(precision(1.0_dp)-1)))
+        adj_tol = optval(adj_tolerance, tol)
         test_zero_map_ = optval(test_zero_map, .true.)
         test_adjoint_ = optval(test_adjoint, .true.)
         verb = optval(verbose, .false.)
-
+        stop_ = optval(stop_on_failure, .true.)
+        max_err = -1.0_dp ! default: not run
+        
         !> Run each test ntrials_ times before moving on to the next one.
         success = .true.
+        fail_trial = 0
         failed_test = ''
         error_norm = 0.0_dp
         i = 0
@@ -2413,14 +2475,15 @@ contains
             additivity: block
                 class(abstract_vector_cdp), allocatable :: u, v, Au, Av, Auv
                 character(len=*), parameter :: this_test = 'additivity'
+                integer, parameter          :: test_id = 1
 
                 allocate(u, v, Au, Av, Auv, source=x)
-                if (verb) call log_test_header(this_test)
+                if (verb) call log_test_header(this_test, tol)
 
                 do i = 1, ntrials_
                   !> Generate random vectors.
-                  call u%rand()
-                  call v%rand()
+                  call u%rand(ifnorm=.true.)
+                  call v%rand(ifnorm=.true.)
 
                   !> Check additivity.
                   call A%apply_matvec(u, Au)
@@ -2433,15 +2496,9 @@ contains
 
                   call Auv%sub(Au)
                   error_norm = Auv%norm() / max(scale, one_rdp)
-                  success = merge(.true., .false., error_norm <= tol)
-
+                  
                   if (verb) call log_trial(i, error_norm)
-
-                  !> Exit if the test fails.
-                  if (.not. success) then
-                     failed_test = this_test
-                     exit tests
-                  end if
+                  if (record(test_id, this_test, tol)) exit tests
                 end do
                 !> Clean up.
                 deallocate(u, v, Au, Av, Auv)
@@ -2454,13 +2511,14 @@ contains
                 class(abstract_vector_cdp), allocatable :: u, Au, Aau
                 complex(dp) :: alpha
                 character(len=*), parameter :: this_test = 'homogeneity'
+                integer, parameter          :: test_id = 2
 
                 allocate(u, Au, Aau, source=x)
-                if (verb) call log_test_header(this_test)
+                if (verb) call log_test_header(this_test, tol)
 
                 do i = 1, ntrials_
                   !> Generate random vectors.
-                  call u%rand()
+                  call u%rand(ifnorm=.true.)
                   !> generate the identical non-trivial alpha on all ranks
                   alpha = cmplx(1.0_dp + real(i,dp), -0.5_dp*real(i,dp), dp)
 
@@ -2473,15 +2531,9 @@ contains
 
                   call Aau%sub(Au)
                   error_norm = Aau%norm() / max(scale, one_rdp)
-                  success = merge(.true., .false., error_norm <= tol)
 
                   if (verb) call log_trial(i, error_norm)
-
-                  !> Exit if the test fails.
-                  if (.not. success) then
-                     failed_test = this_test
-                     exit tests
-                  end if
+                  if (record(test_id, this_test, tol)) exit tests
                 end do
                 !> Clean up.
                 deallocate(u, Au, Aau)
@@ -2494,23 +2546,18 @@ contains
                 zero_to_zero: block
                   class(abstract_vector_cdp), allocatable :: u, Au
                   character(len=*), parameter :: this_test = 'zero -> zero'
+                  integer, parameter          :: test_id = 3
 
                   allocate(u, Au, source=x)
-                  if (verb) call log_test_header(this_test)
+                  if (verb) call log_test_header(this_test, tol)
 
                   do i = 1, ntrials_
                      call u%zero()
                      call A%apply_matvec(u, Au)
                      error_norm = Au%norm()
-                     success = merge(.true., .false., error_norm <= tol)
 
                      if (verb) call log_trial(i, error_norm)
-
-                     !> Exit if the test fails.
-                     if (.not. success) then
-                        failed_test = this_test
-                        exit tests
-                     end if
+                     if (record(test_id, this_test, tol)) exit tests
                   end do
                   !> Clean up.
                   deallocate(u, Au)
@@ -2526,18 +2573,19 @@ contains
                   class(abstract_vector_cdp), allocatable :: wrk, u, v, Au, Av
                   complex(dp) :: lhs, rhs
                   character(len=*), parameter :: this_test = 'adjoint consistency'
+                  integer, parameter          :: test_id = 4
 
                   !> Generate random vectors.
                   allocate(wrk, u, v, Au, Av, source=x)
-                  if (verb) call log_test_header(this_test)
+                  if (verb) call log_test_header(this_test, adj_tol)
 
                   do i = 1, ntrials_
                      !> Generate random vectors.
                      !> Ensure that the BCs are imposed by applying the operator
                      !> (the rand function may not enforce (all) BCs).
-                     call wrk%rand()
+                     call wrk%rand(ifnorm=.true.)
                      call A%apply_matvec(wrk, u)
-                     call wrk%rand()
+                     call wrk%rand(ifnorm=.true.)
                      call A%apply_matvec(wrk, v)
       
                      !> Check adjoint consistency.
@@ -2547,15 +2595,9 @@ contains
                      lhs = Au%dot(v)                 ! < A A u,     A v>
                      rhs = u%dot(Av)                 ! <   A u, A^H A v >
                      error_norm = abs(lhs - rhs) / max(scale, one_rdp)
-                     success = merge(.true., .false., error_norm <= tol)
 
                      if (verb) call log_trial(i, error_norm)
-      
-                     !> Exit if the test fails.
-                     if (.not. success) then
-                        failed_test = this_test
-                        exit tests
-                     end if
+                     if (record(test_id, this_test, adj_tol)) exit tests
                   end do
                   !> Clean up.
                   deallocate(wrk, u, v, Au, Av)
@@ -2564,22 +2606,27 @@ contains
 
         end block tests
 
+        if (present(max_errors)) max_errors = max_err
         if (success) then
             write(msg, '(A,I0,A)') 'All linop axioms verified (', ntrials_, ' trials).'
             call log_information(msg, this_module, this_procedure)
         else
-            write(msg, '(A,I0,A)') 'Linop axiom check FAILED at trial ', i, ', test: '//trim(failed_test)
-            call log_message(msg, this_module, this_procedure)
-            write(msg, '(A,ES12.5,A,ES12.5)') 'error_norm = ', error_norm, ' > tol = ', tol
-            call log_message(msg, this_module, this_procedure)
+            write(msg, '(A,I0,A)') 'Linop axiom check FAILED at trial ', fail_trial, ', test: '//trim(failed_test)
+            call log_warning(msg, this_module, this_procedure)
         end if
+        write(msg, '(A,4ES12.4)') 'tolerance  : ', tol, tol, tol, adj_tol
+        if (verb) call log_message(msg, this_module, this_procedure)
+        write(msg, '(A,4ES12.4)') 'max errors : ', max_err
+        if (verb) call log_message(msg, this_module, this_procedure)
 
     contains
 
-      subroutine log_test_header(test_name)
+      subroutine log_test_header(test_name, tol)
+         use stdlib_strings, only: padr
          !! Prints the test name and tolerance, followed by the column header.
          character(len=*), intent(in) :: test_name
-         write(msg, '(A,A,A,ES12.5)') 'Test ', test_name, ', tolerance: ', tol
+         real(dp), intent(in) :: tol
+         write(msg, '(A,A30,A,ES10.2)') 'Test ', padr(test_name,30), 'tol = ', tol
          call log_message(msg)
          write(msg, '(3X,A5,2X,A12)') 'trial', 'error norm'
          call log_message(msg)
@@ -2592,6 +2639,23 @@ contains
          write(msg, '(3X,I5,A,ES12.5)') trial, ': ', err
          call log_message(msg)
       end subroutine log_trial
+
+      logical function record(itest, name, tol) result(abort)
+         !! Track the max error per test; flag the first failure; abort only if requested.
+         integer,          intent(in) :: itest
+         character(len=*), intent(in) :: name
+         real(dp),   intent(in) :: tol
+         max_err(itest) = max(max_err(itest), error_norm)
+         abort = .false.
+         if (error_norm > tol) then
+            if (success) then            ! keep the first failure
+               failed_test = name
+               fail_trial  = i
+            end if
+            success = .false.
+            abort   = stop_
+         end if
+      end function record
 
     end function verify_linop_axioms_cdp
 
