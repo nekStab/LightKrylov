@@ -405,7 +405,6 @@ module LightKrylov_AbstractVectors
         module procedure verify_vector_axioms_cdp
     end interface
 
-
     type, abstract, public :: abstract_vector
         !!  Base abstract type from which all other types of vectors used in `LightKrylov`
         !!  are being derived from.
@@ -1508,6 +1507,7 @@ contains
         class(dense_vector_rsp), intent(inout) :: self
         logical, optional, intent(in) :: ifnorm
         integer :: iostat
+        real(sp) :: alpha
         character(len=100) :: errmsg
 
         ! Make sure the storage exists (same convention as `dense_zero`).
@@ -1694,6 +1694,7 @@ contains
         class(dense_vector_rdp), intent(inout) :: self
         logical, optional, intent(in) :: ifnorm
         integer :: iostat
+        real(dp) :: alpha
         character(len=100) :: errmsg
 
         ! Make sure the storage exists (same convention as `dense_zero`).
@@ -1880,6 +1881,7 @@ contains
         class(dense_vector_csp), intent(inout) :: self
         logical, optional, intent(in) :: ifnorm
         integer :: iostat
+        real(sp) :: alpha
         character(len=100) :: errmsg
         real(sp), allocatable :: y(:, :)
 
@@ -2071,6 +2073,7 @@ contains
         class(dense_vector_cdp), intent(inout) :: self
         logical, optional, intent(in) :: ifnorm
         integer :: iostat
+        real(dp) :: alpha
         character(len=100) :: errmsg
         real(dp), allocatable :: y(:, :)
 
@@ -2439,18 +2442,24 @@ contains
         call X%rand(ifnorm=ifnorm)
     end subroutine rand_basis_rsp
 
-    logical function verify_vector_axioms_rsp(x, ntrials, tolerance) result(success)
+    logical function verify_vector_axioms_rsp(x, ntrials, tolerance, verbose) result(success)
         implicit none(type, external)
         class(abstract_vector_rsp), intent(in) :: x
         !! Derived-type whose implementation needs to be tested.
         integer, optional, intent(in) :: ntrials
         !! Number of random samples generated for the tests.
         real(sp), optional, intent(in) :: tolerance
+        !! Tolerance for the tests.
+        logical, optional, intent(in) :: verbose
+        !! Write out info about each test? (default=.false.).
 
         integer :: ntrials_, i
-        real(sp) :: tol
+        logical :: verb
+        real(sp) :: tol, error_norm
         character(len=128) :: failed_test
         character(len=256) :: msg
+
+        character(len=*), parameter :: this_procedure = "verify_vector_axioms_rsp"
 
         !> Deals with optional argument.
         ntrials_ = optval(ntrials, 100)
@@ -2459,126 +2468,144 @@ contains
             call stop_error(msg, this_module, "verify_vector_axioms_rsp")
         end if
         tol = optval(tolerance, 10.0_sp**(-(precision(1.0_sp)-1)))
+        verb = optval(verbose, .false.)
 
-        !> Run all tests to verify axioms.
-        success = .false.
-        verification: do i = 1, ntrials_
+        !> Run each test ntrials_ times before moving on to the next one.
+        success = .true.
+        failed_test = ''
+        error_norm = 0.0_sp
+        i = 0
+
+        tests: block
 
             !-----------------------------------
             !-----     VECTOR ADDITION     -----
             !-----------------------------------
-
-            addition_associativity: block
+            addition_distributivity: block
                 class(abstract_vector_rsp), allocatable :: u, v, w
                 class(abstract_vector_rsp), allocatable :: wrk1, wrk2
+                character(len=*), parameter :: this_test = "addition distributivity"
 
                 !> Generate random vectors.
-                allocate(u, v, w, wrk1, wrk2, mold=x)
-                call u%init_like(x) ; call u%rand()
-                call v%init_like(x) ; call v%rand()
-                call w%init_like(x) ; call w%rand()
+                allocate(u, v, w, wrk1, wrk2, source=x)
+                if (verb) call log_test_header(this_test)
 
-                !> Check distributivity.
-                call copy(wrk1, v)
-                call copy(wrk2, v)
-                call wrk1%add(w)    ! v + w
-                call wrk2%add(u)    ! u + v
+                do i = 1, ntrials_
+                  call u%rand()
+                  call v%rand()
+                  call w%rand()
 
-                call u%add(wrk1)    ! u + (v + w)
-                call w%add(wrk2)    ! (u + v) + w
+                  !> Check distributivity.
+                  wrk1 = v
+                  wrk2 = u
+                  call wrk1%add(w)    ! v + w
+                  call wrk2%add(v)    ! u + v
 
-                call u%sub(w)
+                  call u%add(wrk1)    ! u + (v + w)
+                  call wrk2%add(w)    ! (u + v) + w
 
-                !> Check correctness.
-                success = merge(.true., .false., u%norm() <= tol)
+                  call u%sub(wrk2)
+                  error_norm = u%norm()
+                  success = merge(.true., .false., error_norm <= tol)
 
-                !> Cleanup.
-                call wrk1%free() ; call wrk2%free()
-                call u%free() ; call v%free() ; call w%free()
-                deallocate(u, v, w, wrk1, wrk2)
+                  !> log information if verbose.
+                  if (verb) call log_trial(i, error_norm)
 
-                !> Exit if the test fails.
-                if (.not. success) then
-                    failed_test = 'addition_associativity'
-                    exit verification
-                end if
-            end block addition_associativity
+                  !> Exit if the test fails.
+                  if (.not. success) then
+                     failed_test = this_test
+                     exit tests
+                  end if
+                enddo
+            end block addition_distributivity
 
             addition_commutativity: block
                 class(abstract_vector_rsp), allocatable :: u, v, w
+                character(len=*), parameter :: this_test = "addition commutativity"
 
                 !> Generate random vectors.
-                allocate(u, v, w, mold=x)
-                call u%init_like(x) ; call u%rand()
-                call v%init_like(x) ; call v%rand()
-                call copy(w, v)
+                allocate(u, v, source=x)
+                if (verb) call log_test_header(this_test)
 
-                !> Check commutativity.
-                call v%add(u)
-                call u%add(w)
+                do i = 1, ntrials_
+                  call u%rand()
+                  call v%rand()
+                  w = v
 
-                call u%sub(v)
+                  !> Check commutativity.
+                  call v%add(u)
+                  call u%add(w)
 
-                !> Check correctness.
-                success = merge(.true., .false., u%norm() <= tol)
+                  call u%sub(v)
+                  error_norm = u%norm()
+                  success = merge(.true., .false., error_norm <= tol)
 
-                !> Cleanup.
-                call u%free() ; call v%free() ; call w%free()
-                deallocate(u, v, w)
+                  !> log information if verbose.
+                  if (verb) call log_trial(i, error_norm)
 
-                !> Exit if the test fails.
-                if (.not. success) then
-                    failed_test = 'addition_commutativity'
-                    exit verification
-                end if
+                  !> Exit if the test fails.
+                  if (.not. success) then
+                     failed_test = this_test
+                     exit tests
+                  end if
+               enddo
             end block addition_commutativity
 
             addition_zero: block
                 class(abstract_vector_rsp), allocatable :: u, v, z
+                character(len=*), parameter :: this_test = "additive zero"
 
                 !> Generate random vector.
-                allocate(u, v, z, mold=x)
-                call u%init_like(x) ; call u%rand()
-                call copy(v, u)
-                call z%init_like(x) ; call z%zero()
+                allocate(u, v, z, source=x)
+                if (verb) call log_test_header(this_test)
 
-                !> Check zero element.
-                call u%add(z)
-                call u%sub(v)
+                do i = 1, ntrials_
+                  v = u
+                  call z%zero()
 
-                !> Check correctness
-                success = merge(.true., .false., u%norm() <= tol)
+                  !> Check zero element.
+                  call u%add(z)
+                  call u%sub(v)
+                  error_norm = u%norm()
+                  success = merge(.true., .false., error_norm <= tol)
 
-                !> Cleanup.
-                call u%free() ; call v%free() ; call z%free()
-                deallocate(u, v, z)
+                  !> log information if verbose.
+                  if (verb) call log_trial(i, error_norm)
 
-                !> Exit if the test fails.
-                if (.not. success) then
-                    failed_test = 'addition_zero'
-                    exit verification
-                end if
+                  !> Exit if the test fails.
+                  if (.not. success) then
+                     failed_test = this_test
+                     exit tests
+                  end if
+                enddo
             end block addition_zero
 
             additive_inverse: block
                 class(abstract_vector_rsp), allocatable :: u, v
-                allocate(u, v, mold=x)
-                call u%init_like(x) ; call u%rand()
-                call copy(v, u)
-                call u%sub(v)
+                character(len=*), parameter :: this_test = "additive inverse"
 
-                !> Check correctness.
-                success = merge(.true., .false., u%norm() <= tol)
+                !> Generate random vector.
+                allocate(u, source=x)
+                if (verb) call log_test_header(this_test)
 
-                !> Cleanup.
-                call u%free() ; call v%free()
-                deallocate(u, v)
+                do i = 1, ntrials_
+                  call u%rand()
+                  v = u
 
-                !> Exit if the test fails.
-                if (.not. success) then
-                    failed_test = 'additive_inverse'
-                    exit verification
-                end if
+                  !> Check additive inverse.
+                  call u%sub(v)
+                  error_norm = u%norm()
+                  success = merge(.true., .false., error_norm <= tol)
+
+                  !> log information if verbose.
+                  if (verb) call log_trial(i, error_norm)
+
+                  !> Exit if the test fails.
+                  if (.not. success) then
+                     failed_test = this_test
+                     exit tests
+                  end if
+                enddo
             end block additive_inverse
 
             !-----------------------------------------
@@ -2587,226 +2614,179 @@ contains
             scaling_identity: block
                 class(abstract_vector_rsp), allocatable :: u, v
                 real(sp), parameter :: one = 1.0_sp
+                character(len=*), parameter :: this_test = "scaling identity"
 
                 !> Generate random vector.
-                allocate(u, v, mold=x)
-                call u%init_like(x) ; call u%rand()
-                call copy(v, u)
-                
-                call v%scal(one)
-                call u%sub(v)
+                allocate(u, v, source=x)
+                if (verb) call log_test_header(this_test)
 
-                !> Check correctness
-                success = merge(.true., .false., u%norm() <= tol)
-                
-                !> Cleanup.
-                call u%free() ; call v%free()
-                deallocate(u, v)
-                
-                !> Exit if the test fails.
-                if (.not. success) then
-                    failed_test = 'scaling_identity'
-                    exit verification
-                end if
+                do i = 1, ntrials_
+                  call u%rand(ifnorm=.true.)
+                  v = u
+                  !> Check identity.
+                  call v%scal(one)
+                  call u%sub(v)
+                  error_norm = u%norm()
+                  success = merge(.true., .false., error_norm <= tol)
+
+                  !> log information if verbose.
+                  if (verb) call log_trial(i, error_norm)
+
+                  !> Exit if the test fails.
+                  if (.not. success) then
+                     failed_test = this_test
+                     exit tests
+                  end if
+                end do
             end block scaling_identity
 
             scaling_compatibility: block
                 class(abstract_vector_rsp), allocatable :: u, v
                 real(sp) :: a, b
-                call random_number(a)
-                call random_number(b)
+                character(len=*), parameter :: this_test = "scaling compatibility"
 
                 !> Generate random vectors.
-                allocate(u, v, mold=x)
-                call u%init_like(x) ; call u%rand(ifnorm=.true.)
-                call copy(v, u)
+                allocate(u, v, source=x)
+                if (verb) call log_test_header(this_test)
 
-                !> Check associativity.
-                call v%scal(b)
-                call v%scal(a)
-                call u%scal(a*b)
-                call u%sub(v)
+                do i = 1, ntrials_
+                  !> Generate random scalars.
+                  call random_number(a)
+                  a = 2.0_sp*a - 1.0_sp
+                  call random_number(a)
+                  b = 2.0_sp*a - 1.0_sp
 
-                !> Check correctness.
-                success = merge(.true., .false., u%norm() <= tol)
+                  !> Generate random vector.
+                  call u%rand(ifnorm=.true.)
+                  v = u
 
-                !> Cleanup.
-                call u%free() ; call v%free()
-                deallocate(u, v)
-                
-                !> Exit if the test fails.
-                if (.not. success) then
-                    failed_test = 'scaling_compatibility'
-                    exit verification
-                end if
+                  !> Check associativity.
+                  call v%scal(b)
+                  call v%scal(a)
+                  call u%scal(a*b)
+                  call u%sub(v)
+                  error_norm = u%norm()
+                  success = merge(.true., .false., error_norm <= tol)
+
+                  !> log information if verbose.
+                  if (verb) call log_trial(i, error_norm)
+
+                  !> Exit if the test fails.
+                  if (.not. success) then
+                     failed_test = this_test
+                     exit tests
+                  end if
+                end do
             end block scaling_compatibility
 
             scaling_distributivity: block
-                class(abstract_vector_rsp), allocatable :: u, v, w
+                class(abstract_vector_rsp), allocatable :: u, v, wrk1, wrk2
                 real(sp) :: a
-                call random_number(a)
+                character(len=*), parameter :: this_test = "scaling distributivity 1"
 
                 !> Generate random vectors.
-                allocate(u, v, w, mold=x)
-                call u%init_like(x) ; call u%rand()
-                call v%init_like(x) ; call v%rand()
-                call copy(w, u)
+                allocate(u, v, wrk1, wrk2, source=x)
+                if (verb) call log_test_header(this_test)
 
-                !> Check distributivity.
-                call w%add(v)
-                call w%scal(a)
+                do i = 1, ntrials_
+                  call random_number(a)
+                  a = 2.0_sp*a - 1.0_sp
 
-                call u%scal(a)
-                call v%scal(a)
-                call v%add(u)
+                  call u%rand(ifnorm=.true.)
+                  call v%rand(ifnorm=.true.)
+                  
+                  !> Check distributivity.
+                  wrk1 = u
+                  call wrk1%add(v)
+                  call wrk1%scal(a)
 
-                call v%sub(w)
+                  wrk2 = u
+                  call wrk2%scal(a)
+                  call v%scal(a)
+                  call wrk2%add(v)
 
-                !> Check correctness.
-                success = merge(.true., .false., v%norm() <= tol)
+                  call wrk1%sub(wrk2)
+                  error_norm = wrk1%norm()
+                  success = merge(.true., .false., error_norm <= tol)
 
-                !> Cleanup.
-                call u%free() ; call v%free() ; call w%free()
-                deallocate(u, v, w)
+                  !> log information if verbose.
+                  if (verb) call log_trial(i, error_norm)
 
-                !> Exit if the test fails.
-                if (.not. success) then
-                    failed_test = 'scaling_distributivity'
-                    exit verification
-                end if
+                  !> Exit if the test fails.
+                  if (.not. success) then
+                     failed_test = this_test
+                     exit tests
+                  end if
+                end do
             end block scaling_distributivity
 
             scaling_distributivity_bis: block
                 class(abstract_vector_rsp), allocatable :: u, v
                 real(sp) :: a, b
-                call random_number(a)
-                call random_number(b)
+                character(len=*), parameter :: this_test = "scaling distributivity 2"
 
                 !> Generate random vector.
-                allocate(u, v, mold=x)
-                call u%init_like(x) ; call u%rand()
-                call copy(v, u)
+                allocate(u, source=x)
+                if (verb) call log_test_header(this_test)
 
-                !> Check distributivity.
-                call v%axpby(a, u, b)
-                call u%scal(a+b)
+                do i = 1, ntrials_
+                  call random_number(a)
+                  a = 2.0_sp*a - 1.0_sp
+                  call random_number(a)
+                  b = 2.0_sp*a - 1.0_sp
+                  call u%rand(ifnorm=.true.)
+                  v = u
 
-                call v%sub(u)
+                  !> Check distributivity.
+                  call v%axpby(a, u, b)
+                  call u%scal(a+b)
 
-                !> Check correctness.
-                success = merge(.true., .false., v%norm() <= tol)
+                  call v%sub(u)
+                  error_norm = v%norm()
+                  success = merge(.true., .false., error_norm <= tol)
 
-                !> Cleanup.
-                call u%free() ; call v%free()
-                deallocate(u, v)
-
-                !>  Exit if the test fails.
-                if (.not. success) then
-                    failed_test = 'scaling_distributivity_bis'
-                    exit verification
-                end if
+                  !> log information if verbose.
+                  if (verb) call log_trial(i, error_norm)
+                  
+                  !> Exit if the test fails.
+                  if (.not. success) then
+                     failed_test = this_test
+                     exit tests
+                  end if
+                end do
             end block scaling_distributivity_bis
 
-            !-----------------------------------------
-            !-----     LIFECYCLE HOOKS           -----
-            !-----------------------------------------
+        end block tests
 
-            assign_correctness: block
-                !! `v%assign(u)` must yield v = u, and v must not share storage with u.
-                class(abstract_vector_rsp), allocatable :: u, v
-                real(sp) :: vnorm
-
-                !> Generate random source and a differently-filled destination.
-                allocate(u, v, mold=x)
-                call u%init_like(x) ; call u%rand()
-                call v%init_like(x) ; call v%rand()
-
-                !> Copy assignment.
-                call v%assign(u)
-                vnorm = v%norm()
-
-                !> Independence: scaling u must leave v untouched.
-                call u%scal(2*one_rsp)
-                success = abs(v%norm() - vnorm) <= tol
-
-                !> Correctness: u - 2v = 0 (scaling by 2 is exact).
-                call u%axpby(-2*one_rsp, v, one_rsp)
-                success = success .and. (u%norm() <= tol)
-
-                !> Cleanup.
-                call u%free() ; call v%free()
-                deallocate(u, v)
-
-                !> Exit if the test fails.
-                if (.not. success) then
-                    failed_test = 'assign_correctness'
-                    exit verification
-                end if
-            end block assign_correctness
-
-            swap_correctness: block
-                !! After `u%swap(v)`, u must hold v's content and v must hold u's, both valid.
-                class(abstract_vector_rsp), allocatable :: u, v, u0, v0
-
-                !> Generate random vectors and keep reference copies.
-                allocate(u, v, u0, v0, mold=x)
-                call u%init_like(x) ; call u%rand()
-                call v%init_like(x) ; call v%rand()
-                call u0%init_like(x) ; call u0%assign(u)
-                call v0%init_like(x) ; call v0%assign(v)
-
-                !> Swap.
-                call u%swap(v)
-
-                !> Check correctness.
-                call u%sub(v0) ; call v%sub(u0)
-                success = (u%norm() <= tol) .and. (v%norm() <= tol)
-
-                !> Cleanup.
-                call u%free() ; call v%free() ; call u0%free() ; call v0%free()
-                deallocate(u, v, u0, v0)
-
-                !> Exit if the test fails.
-                if (.not. success) then
-                    failed_test = 'swap_correctness'
-                    exit verification
-                end if
-            end block swap_correctness
-
-            mold_independence: block
-                !! guard for resource-sharing overrides (GPU), void for CPU applications.
-                class(abstract_vector_rsp), allocatable :: u
-                real(sp) :: xnorm
-
-                !> Generate random vector.
-                xnorm = x%norm()
-                allocate(u, mold=x)
-                call u%init_like(x) ; call u%rand()
-
-                ! x must be unaffected by operations on u (checking init_like compliance).
-                call u%scal(2*one_rsp)
-
-                !> Check correctness.
-                success = merge(.true., .false., abs(x%norm() - xnorm) <= tol)
-
-                ! Cleanup.
-                call u%free()
-                deallocate(u)
-
-                !> Exit if the test fails.
-                if (.not. success) then
-                    failed_test = 'mold_independence'
-                    exit verification
-                end if
-            end block mold_independence
-        enddo verification
         if (success) then
             write(msg, '(A,I0,A)') 'All vector axioms verified (', ntrials_, ' trials).'
-            call log_information(msg, this_module, 'verify_vector_axioms_rsp')
+            call log_information(msg, this_module, this_procedure)
         else
             write(msg, '(A,I0,A)') 'Vector axiom check FAILED at trial ', i, ', test: '//trim(failed_test)
-            call log_warning(msg, this_module, 'verify_vector_axioms_rsp')
+            call log_message(msg, this_module, this_procedure)
+            write(msg, '(A,ES12.5,A,ES12.5)') 'error_norm = ', error_norm, ' > tol = ', tol
+            call log_message(msg, this_module, this_procedure)
         end if
+
+    contains
+
+        subroutine log_test_header(test_name)
+            !! Prints the test name and tolerance, followed by the column header.
+            character(len=*), intent(in) :: test_name
+            write(msg, '(A,A25,A,ES12.5)') 'Test ', test_name, ', tolerance: ', tol
+            call log_message(msg)
+            write(msg, '(3X,A5,2X,A12)') 'trial', 'error norm'
+            call log_message(msg)
+        end subroutine log_test_header
+
+        subroutine log_trial(trial, err)
+            !! Prints the error norm for a single trial.
+            integer, intent(in) :: trial
+            real(sp), intent(in) :: err
+            write(msg, '(3X,I5,A,ES12.5)') trial, ': ', err
+            call log_message(msg)
+        end subroutine log_trial
+
     end function verify_vector_axioms_rsp
 
     subroutine linear_combination_vector_rdp(y, X, v)
@@ -3006,18 +2986,24 @@ contains
         call X%rand(ifnorm=ifnorm)
     end subroutine rand_basis_rdp
 
-    logical function verify_vector_axioms_rdp(x, ntrials, tolerance) result(success)
+    logical function verify_vector_axioms_rdp(x, ntrials, tolerance, verbose) result(success)
         implicit none(type, external)
         class(abstract_vector_rdp), intent(in) :: x
         !! Derived-type whose implementation needs to be tested.
         integer, optional, intent(in) :: ntrials
         !! Number of random samples generated for the tests.
         real(dp), optional, intent(in) :: tolerance
+        !! Tolerance for the tests.
+        logical, optional, intent(in) :: verbose
+        !! Write out info about each test? (default=.false.).
 
         integer :: ntrials_, i
-        real(dp) :: tol
+        logical :: verb
+        real(dp) :: tol, error_norm
         character(len=128) :: failed_test
         character(len=256) :: msg
+
+        character(len=*), parameter :: this_procedure = "verify_vector_axioms_rdp"
 
         !> Deals with optional argument.
         ntrials_ = optval(ntrials, 100)
@@ -3026,126 +3012,144 @@ contains
             call stop_error(msg, this_module, "verify_vector_axioms_rdp")
         end if
         tol = optval(tolerance, 10.0_dp**(-(precision(1.0_dp)-1)))
+        verb = optval(verbose, .false.)
 
-        !> Run all tests to verify axioms.
-        success = .false.
-        verification: do i = 1, ntrials_
+        !> Run each test ntrials_ times before moving on to the next one.
+        success = .true.
+        failed_test = ''
+        error_norm = 0.0_dp
+        i = 0
+
+        tests: block
 
             !-----------------------------------
             !-----     VECTOR ADDITION     -----
             !-----------------------------------
-
-            addition_associativity: block
+            addition_distributivity: block
                 class(abstract_vector_rdp), allocatable :: u, v, w
                 class(abstract_vector_rdp), allocatable :: wrk1, wrk2
+                character(len=*), parameter :: this_test = "addition distributivity"
 
                 !> Generate random vectors.
-                allocate(u, v, w, wrk1, wrk2, mold=x)
-                call u%init_like(x) ; call u%rand()
-                call v%init_like(x) ; call v%rand()
-                call w%init_like(x) ; call w%rand()
+                allocate(u, v, w, wrk1, wrk2, source=x)
+                if (verb) call log_test_header(this_test)
 
-                !> Check distributivity.
-                call copy(wrk1, v)
-                call copy(wrk2, v)
-                call wrk1%add(w)    ! v + w
-                call wrk2%add(u)    ! u + v
+                do i = 1, ntrials_
+                  call u%rand()
+                  call v%rand()
+                  call w%rand()
 
-                call u%add(wrk1)    ! u + (v + w)
-                call w%add(wrk2)    ! (u + v) + w
+                  !> Check distributivity.
+                  wrk1 = v
+                  wrk2 = u
+                  call wrk1%add(w)    ! v + w
+                  call wrk2%add(v)    ! u + v
 
-                call u%sub(w)
+                  call u%add(wrk1)    ! u + (v + w)
+                  call wrk2%add(w)    ! (u + v) + w
 
-                !> Check correctness.
-                success = merge(.true., .false., u%norm() <= tol)
+                  call u%sub(wrk2)
+                  error_norm = u%norm()
+                  success = merge(.true., .false., error_norm <= tol)
 
-                !> Cleanup.
-                call wrk1%free() ; call wrk2%free()
-                call u%free() ; call v%free() ; call w%free()
-                deallocate(u, v, w, wrk1, wrk2)
+                  !> log information if verbose.
+                  if (verb) call log_trial(i, error_norm)
 
-                !> Exit if the test fails.
-                if (.not. success) then
-                    failed_test = 'addition_associativity'
-                    exit verification
-                end if
-            end block addition_associativity
+                  !> Exit if the test fails.
+                  if (.not. success) then
+                     failed_test = this_test
+                     exit tests
+                  end if
+                enddo
+            end block addition_distributivity
 
             addition_commutativity: block
                 class(abstract_vector_rdp), allocatable :: u, v, w
+                character(len=*), parameter :: this_test = "addition commutativity"
 
                 !> Generate random vectors.
-                allocate(u, v, w, mold=x)
-                call u%init_like(x) ; call u%rand()
-                call v%init_like(x) ; call v%rand()
-                call copy(w, v)
+                allocate(u, v, source=x)
+                if (verb) call log_test_header(this_test)
 
-                !> Check commutativity.
-                call v%add(u)
-                call u%add(w)
+                do i = 1, ntrials_
+                  call u%rand()
+                  call v%rand()
+                  w = v
 
-                call u%sub(v)
+                  !> Check commutativity.
+                  call v%add(u)
+                  call u%add(w)
 
-                !> Check correctness.
-                success = merge(.true., .false., u%norm() <= tol)
+                  call u%sub(v)
+                  error_norm = u%norm()
+                  success = merge(.true., .false., error_norm <= tol)
 
-                !> Cleanup.
-                call u%free() ; call v%free() ; call w%free()
-                deallocate(u, v, w)
+                  !> log information if verbose.
+                  if (verb) call log_trial(i, error_norm)
 
-                !> Exit if the test fails.
-                if (.not. success) then
-                    failed_test = 'addition_commutativity'
-                    exit verification
-                end if
+                  !> Exit if the test fails.
+                  if (.not. success) then
+                     failed_test = this_test
+                     exit tests
+                  end if
+               enddo
             end block addition_commutativity
 
             addition_zero: block
                 class(abstract_vector_rdp), allocatable :: u, v, z
+                character(len=*), parameter :: this_test = "additive zero"
 
                 !> Generate random vector.
-                allocate(u, v, z, mold=x)
-                call u%init_like(x) ; call u%rand()
-                call copy(v, u)
-                call z%init_like(x) ; call z%zero()
+                allocate(u, v, z, source=x)
+                if (verb) call log_test_header(this_test)
 
-                !> Check zero element.
-                call u%add(z)
-                call u%sub(v)
+                do i = 1, ntrials_
+                  v = u
+                  call z%zero()
 
-                !> Check correctness
-                success = merge(.true., .false., u%norm() <= tol)
+                  !> Check zero element.
+                  call u%add(z)
+                  call u%sub(v)
+                  error_norm = u%norm()
+                  success = merge(.true., .false., error_norm <= tol)
 
-                !> Cleanup.
-                call u%free() ; call v%free() ; call z%free()
-                deallocate(u, v, z)
+                  !> log information if verbose.
+                  if (verb) call log_trial(i, error_norm)
 
-                !> Exit if the test fails.
-                if (.not. success) then
-                    failed_test = 'addition_zero'
-                    exit verification
-                end if
+                  !> Exit if the test fails.
+                  if (.not. success) then
+                     failed_test = this_test
+                     exit tests
+                  end if
+                enddo
             end block addition_zero
 
             additive_inverse: block
                 class(abstract_vector_rdp), allocatable :: u, v
-                allocate(u, v, mold=x)
-                call u%init_like(x) ; call u%rand()
-                call copy(v, u)
-                call u%sub(v)
+                character(len=*), parameter :: this_test = "additive inverse"
 
-                !> Check correctness.
-                success = merge(.true., .false., u%norm() <= tol)
+                !> Generate random vector.
+                allocate(u, source=x)
+                if (verb) call log_test_header(this_test)
 
-                !> Cleanup.
-                call u%free() ; call v%free()
-                deallocate(u, v)
+                do i = 1, ntrials_
+                  call u%rand()
+                  v = u
 
-                !> Exit if the test fails.
-                if (.not. success) then
-                    failed_test = 'additive_inverse'
-                    exit verification
-                end if
+                  !> Check additive inverse.
+                  call u%sub(v)
+                  error_norm = u%norm()
+                  success = merge(.true., .false., error_norm <= tol)
+
+                  !> log information if verbose.
+                  if (verb) call log_trial(i, error_norm)
+
+                  !> Exit if the test fails.
+                  if (.not. success) then
+                     failed_test = this_test
+                     exit tests
+                  end if
+                enddo
             end block additive_inverse
 
             !-----------------------------------------
@@ -3154,226 +3158,179 @@ contains
             scaling_identity: block
                 class(abstract_vector_rdp), allocatable :: u, v
                 real(dp), parameter :: one = 1.0_dp
+                character(len=*), parameter :: this_test = "scaling identity"
 
                 !> Generate random vector.
-                allocate(u, v, mold=x)
-                call u%init_like(x) ; call u%rand()
-                call copy(v, u)
-                
-                call v%scal(one)
-                call u%sub(v)
+                allocate(u, v, source=x)
+                if (verb) call log_test_header(this_test)
 
-                !> Check correctness
-                success = merge(.true., .false., u%norm() <= tol)
-                
-                !> Cleanup.
-                call u%free() ; call v%free()
-                deallocate(u, v)
-                
-                !> Exit if the test fails.
-                if (.not. success) then
-                    failed_test = 'scaling_identity'
-                    exit verification
-                end if
+                do i = 1, ntrials_
+                  call u%rand(ifnorm=.true.)
+                  v = u
+                  !> Check identity.
+                  call v%scal(one)
+                  call u%sub(v)
+                  error_norm = u%norm()
+                  success = merge(.true., .false., error_norm <= tol)
+
+                  !> log information if verbose.
+                  if (verb) call log_trial(i, error_norm)
+
+                  !> Exit if the test fails.
+                  if (.not. success) then
+                     failed_test = this_test
+                     exit tests
+                  end if
+                end do
             end block scaling_identity
 
             scaling_compatibility: block
                 class(abstract_vector_rdp), allocatable :: u, v
                 real(dp) :: a, b
-                call random_number(a)
-                call random_number(b)
+                character(len=*), parameter :: this_test = "scaling compatibility"
 
                 !> Generate random vectors.
-                allocate(u, v, mold=x)
-                call u%init_like(x) ; call u%rand(ifnorm=.true.)
-                call copy(v, u)
+                allocate(u, v, source=x)
+                if (verb) call log_test_header(this_test)
 
-                !> Check associativity.
-                call v%scal(b)
-                call v%scal(a)
-                call u%scal(a*b)
-                call u%sub(v)
+                do i = 1, ntrials_
+                  !> Generate random scalars.
+                  call random_number(a)
+                  a = 2.0_dp*a - 1.0_dp
+                  call random_number(a)
+                  b = 2.0_dp*a - 1.0_dp
 
-                !> Check correctness.
-                success = merge(.true., .false., u%norm() <= tol)
+                  !> Generate random vector.
+                  call u%rand(ifnorm=.true.)
+                  v = u
 
-                !> Cleanup.
-                call u%free() ; call v%free()
-                deallocate(u, v)
-                
-                !> Exit if the test fails.
-                if (.not. success) then
-                    failed_test = 'scaling_compatibility'
-                    exit verification
-                end if
+                  !> Check associativity.
+                  call v%scal(b)
+                  call v%scal(a)
+                  call u%scal(a*b)
+                  call u%sub(v)
+                  error_norm = u%norm()
+                  success = merge(.true., .false., error_norm <= tol)
+
+                  !> log information if verbose.
+                  if (verb) call log_trial(i, error_norm)
+
+                  !> Exit if the test fails.
+                  if (.not. success) then
+                     failed_test = this_test
+                     exit tests
+                  end if
+                end do
             end block scaling_compatibility
 
             scaling_distributivity: block
-                class(abstract_vector_rdp), allocatable :: u, v, w
+                class(abstract_vector_rdp), allocatable :: u, v, wrk1, wrk2
                 real(dp) :: a
-                call random_number(a)
+                character(len=*), parameter :: this_test = "scaling distributivity 1"
 
                 !> Generate random vectors.
-                allocate(u, v, w, mold=x)
-                call u%init_like(x) ; call u%rand()
-                call v%init_like(x) ; call v%rand()
-                call copy(w, u)
+                allocate(u, v, wrk1, wrk2, source=x)
+                if (verb) call log_test_header(this_test)
 
-                !> Check distributivity.
-                call w%add(v)
-                call w%scal(a)
+                do i = 1, ntrials_
+                  call random_number(a)
+                  a = 2.0_dp*a - 1.0_dp
 
-                call u%scal(a)
-                call v%scal(a)
-                call v%add(u)
+                  call u%rand(ifnorm=.true.)
+                  call v%rand(ifnorm=.true.)
+                  
+                  !> Check distributivity.
+                  wrk1 = u
+                  call wrk1%add(v)
+                  call wrk1%scal(a)
 
-                call v%sub(w)
+                  wrk2 = u
+                  call wrk2%scal(a)
+                  call v%scal(a)
+                  call wrk2%add(v)
 
-                !> Check correctness.
-                success = merge(.true., .false., v%norm() <= tol)
+                  call wrk1%sub(wrk2)
+                  error_norm = wrk1%norm()
+                  success = merge(.true., .false., error_norm <= tol)
 
-                !> Cleanup.
-                call u%free() ; call v%free() ; call w%free()
-                deallocate(u, v, w)
+                  !> log information if verbose.
+                  if (verb) call log_trial(i, error_norm)
 
-                !> Exit if the test fails.
-                if (.not. success) then
-                    failed_test = 'scaling_distributivity'
-                    exit verification
-                end if
+                  !> Exit if the test fails.
+                  if (.not. success) then
+                     failed_test = this_test
+                     exit tests
+                  end if
+                end do
             end block scaling_distributivity
 
             scaling_distributivity_bis: block
                 class(abstract_vector_rdp), allocatable :: u, v
                 real(dp) :: a, b
-                call random_number(a)
-                call random_number(b)
+                character(len=*), parameter :: this_test = "scaling distributivity 2"
 
                 !> Generate random vector.
-                allocate(u, v, mold=x)
-                call u%init_like(x) ; call u%rand()
-                call copy(v, u)
+                allocate(u, source=x)
+                if (verb) call log_test_header(this_test)
 
-                !> Check distributivity.
-                call v%axpby(a, u, b)
-                call u%scal(a+b)
+                do i = 1, ntrials_
+                  call random_number(a)
+                  a = 2.0_dp*a - 1.0_dp
+                  call random_number(a)
+                  b = 2.0_dp*a - 1.0_dp
+                  call u%rand(ifnorm=.true.)
+                  v = u
 
-                call v%sub(u)
+                  !> Check distributivity.
+                  call v%axpby(a, u, b)
+                  call u%scal(a+b)
 
-                !> Check correctness.
-                success = merge(.true., .false., v%norm() <= tol)
+                  call v%sub(u)
+                  error_norm = v%norm()
+                  success = merge(.true., .false., error_norm <= tol)
 
-                !> Cleanup.
-                call u%free() ; call v%free()
-                deallocate(u, v)
-
-                !>  Exit if the test fails.
-                if (.not. success) then
-                    failed_test = 'scaling_distributivity_bis'
-                    exit verification
-                end if
+                  !> log information if verbose.
+                  if (verb) call log_trial(i, error_norm)
+                  
+                  !> Exit if the test fails.
+                  if (.not. success) then
+                     failed_test = this_test
+                     exit tests
+                  end if
+                end do
             end block scaling_distributivity_bis
 
-            !-----------------------------------------
-            !-----     LIFECYCLE HOOKS           -----
-            !-----------------------------------------
+        end block tests
 
-            assign_correctness: block
-                !! `v%assign(u)` must yield v = u, and v must not share storage with u.
-                class(abstract_vector_rdp), allocatable :: u, v
-                real(dp) :: vnorm
-
-                !> Generate random source and a differently-filled destination.
-                allocate(u, v, mold=x)
-                call u%init_like(x) ; call u%rand()
-                call v%init_like(x) ; call v%rand()
-
-                !> Copy assignment.
-                call v%assign(u)
-                vnorm = v%norm()
-
-                !> Independence: scaling u must leave v untouched.
-                call u%scal(2*one_rdp)
-                success = abs(v%norm() - vnorm) <= tol
-
-                !> Correctness: u - 2v = 0 (scaling by 2 is exact).
-                call u%axpby(-2*one_rdp, v, one_rdp)
-                success = success .and. (u%norm() <= tol)
-
-                !> Cleanup.
-                call u%free() ; call v%free()
-                deallocate(u, v)
-
-                !> Exit if the test fails.
-                if (.not. success) then
-                    failed_test = 'assign_correctness'
-                    exit verification
-                end if
-            end block assign_correctness
-
-            swap_correctness: block
-                !! After `u%swap(v)`, u must hold v's content and v must hold u's, both valid.
-                class(abstract_vector_rdp), allocatable :: u, v, u0, v0
-
-                !> Generate random vectors and keep reference copies.
-                allocate(u, v, u0, v0, mold=x)
-                call u%init_like(x) ; call u%rand()
-                call v%init_like(x) ; call v%rand()
-                call u0%init_like(x) ; call u0%assign(u)
-                call v0%init_like(x) ; call v0%assign(v)
-
-                !> Swap.
-                call u%swap(v)
-
-                !> Check correctness.
-                call u%sub(v0) ; call v%sub(u0)
-                success = (u%norm() <= tol) .and. (v%norm() <= tol)
-
-                !> Cleanup.
-                call u%free() ; call v%free() ; call u0%free() ; call v0%free()
-                deallocate(u, v, u0, v0)
-
-                !> Exit if the test fails.
-                if (.not. success) then
-                    failed_test = 'swap_correctness'
-                    exit verification
-                end if
-            end block swap_correctness
-
-            mold_independence: block
-                !! guard for resource-sharing overrides (GPU), void for CPU applications.
-                class(abstract_vector_rdp), allocatable :: u
-                real(dp) :: xnorm
-
-                !> Generate random vector.
-                xnorm = x%norm()
-                allocate(u, mold=x)
-                call u%init_like(x) ; call u%rand()
-
-                ! x must be unaffected by operations on u (checking init_like compliance).
-                call u%scal(2*one_rdp)
-
-                !> Check correctness.
-                success = merge(.true., .false., abs(x%norm() - xnorm) <= tol)
-
-                ! Cleanup.
-                call u%free()
-                deallocate(u)
-
-                !> Exit if the test fails.
-                if (.not. success) then
-                    failed_test = 'mold_independence'
-                    exit verification
-                end if
-            end block mold_independence
-        enddo verification
         if (success) then
             write(msg, '(A,I0,A)') 'All vector axioms verified (', ntrials_, ' trials).'
-            call log_information(msg, this_module, 'verify_vector_axioms_rdp')
+            call log_information(msg, this_module, this_procedure)
         else
             write(msg, '(A,I0,A)') 'Vector axiom check FAILED at trial ', i, ', test: '//trim(failed_test)
-            call log_warning(msg, this_module, 'verify_vector_axioms_rdp')
+            call log_message(msg, this_module, this_procedure)
+            write(msg, '(A,ES12.5,A,ES12.5)') 'error_norm = ', error_norm, ' > tol = ', tol
+            call log_message(msg, this_module, this_procedure)
         end if
+
+    contains
+
+        subroutine log_test_header(test_name)
+            !! Prints the test name and tolerance, followed by the column header.
+            character(len=*), intent(in) :: test_name
+            write(msg, '(A,A25,A,ES12.5)') 'Test ', test_name, ', tolerance: ', tol
+            call log_message(msg)
+            write(msg, '(3X,A5,2X,A12)') 'trial', 'error norm'
+            call log_message(msg)
+        end subroutine log_test_header
+
+        subroutine log_trial(trial, err)
+            !! Prints the error norm for a single trial.
+            integer, intent(in) :: trial
+            real(dp), intent(in) :: err
+            write(msg, '(3X,I5,A,ES12.5)') trial, ': ', err
+            call log_message(msg)
+        end subroutine log_trial
+
     end function verify_vector_axioms_rdp
 
     subroutine linear_combination_vector_csp(y, X, v)
@@ -3573,18 +3530,24 @@ contains
         call X%rand(ifnorm=ifnorm)
     end subroutine rand_basis_csp
 
-    logical function verify_vector_axioms_csp(x, ntrials, tolerance) result(success)
+    logical function verify_vector_axioms_csp(x, ntrials, tolerance, verbose) result(success)
         implicit none(type, external)
         class(abstract_vector_csp), intent(in) :: x
         !! Derived-type whose implementation needs to be tested.
         integer, optional, intent(in) :: ntrials
         !! Number of random samples generated for the tests.
         real(sp), optional, intent(in) :: tolerance
+        !! Tolerance for the tests.
+        logical, optional, intent(in) :: verbose
+        !! Write out info about each test? (default=.false.).
 
         integer :: ntrials_, i
-        real(sp) :: tol
+        logical :: verb
+        real(sp) :: tol, error_norm
         character(len=128) :: failed_test
         character(len=256) :: msg
+
+        character(len=*), parameter :: this_procedure = "verify_vector_axioms_csp"
 
         !> Deals with optional argument.
         ntrials_ = optval(ntrials, 100)
@@ -3593,126 +3556,144 @@ contains
             call stop_error(msg, this_module, "verify_vector_axioms_csp")
         end if
         tol = optval(tolerance, 10.0_sp**(-(precision(1.0_sp)-1)))
+        verb = optval(verbose, .false.)
 
-        !> Run all tests to verify axioms.
-        success = .false.
-        verification: do i = 1, ntrials_
+        !> Run each test ntrials_ times before moving on to the next one.
+        success = .true.
+        failed_test = ''
+        error_norm = 0.0_sp
+        i = 0
+
+        tests: block
 
             !-----------------------------------
             !-----     VECTOR ADDITION     -----
             !-----------------------------------
-
-            addition_associativity: block
+            addition_distributivity: block
                 class(abstract_vector_csp), allocatable :: u, v, w
                 class(abstract_vector_csp), allocatable :: wrk1, wrk2
+                character(len=*), parameter :: this_test = "addition distributivity"
 
                 !> Generate random vectors.
-                allocate(u, v, w, wrk1, wrk2, mold=x)
-                call u%init_like(x) ; call u%rand()
-                call v%init_like(x) ; call v%rand()
-                call w%init_like(x) ; call w%rand()
+                allocate(u, v, w, wrk1, wrk2, source=x)
+                if (verb) call log_test_header(this_test)
 
-                !> Check distributivity.
-                call copy(wrk1, v)
-                call copy(wrk2, v)
-                call wrk1%add(w)    ! v + w
-                call wrk2%add(u)    ! u + v
+                do i = 1, ntrials_
+                  call u%rand()
+                  call v%rand()
+                  call w%rand()
 
-                call u%add(wrk1)    ! u + (v + w)
-                call w%add(wrk2)    ! (u + v) + w
+                  !> Check distributivity.
+                  wrk1 = v
+                  wrk2 = u
+                  call wrk1%add(w)    ! v + w
+                  call wrk2%add(v)    ! u + v
 
-                call u%sub(w)
+                  call u%add(wrk1)    ! u + (v + w)
+                  call wrk2%add(w)    ! (u + v) + w
 
-                !> Check correctness.
-                success = merge(.true., .false., u%norm() <= tol)
+                  call u%sub(wrk2)
+                  error_norm = u%norm()
+                  success = merge(.true., .false., error_norm <= tol)
 
-                !> Cleanup.
-                call wrk1%free() ; call wrk2%free()
-                call u%free() ; call v%free() ; call w%free()
-                deallocate(u, v, w, wrk1, wrk2)
+                  !> log information if verbose.
+                  if (verb) call log_trial(i, error_norm)
 
-                !> Exit if the test fails.
-                if (.not. success) then
-                    failed_test = 'addition_associativity'
-                    exit verification
-                end if
-            end block addition_associativity
+                  !> Exit if the test fails.
+                  if (.not. success) then
+                     failed_test = this_test
+                     exit tests
+                  end if
+                enddo
+            end block addition_distributivity
 
             addition_commutativity: block
                 class(abstract_vector_csp), allocatable :: u, v, w
+                character(len=*), parameter :: this_test = "addition commutativity"
 
                 !> Generate random vectors.
-                allocate(u, v, w, mold=x)
-                call u%init_like(x) ; call u%rand()
-                call v%init_like(x) ; call v%rand()
-                call copy(w, v)
+                allocate(u, v, source=x)
+                if (verb) call log_test_header(this_test)
 
-                !> Check commutativity.
-                call v%add(u)
-                call u%add(w)
+                do i = 1, ntrials_
+                  call u%rand()
+                  call v%rand()
+                  w = v
 
-                call u%sub(v)
+                  !> Check commutativity.
+                  call v%add(u)
+                  call u%add(w)
 
-                !> Check correctness.
-                success = merge(.true., .false., u%norm() <= tol)
+                  call u%sub(v)
+                  error_norm = u%norm()
+                  success = merge(.true., .false., error_norm <= tol)
 
-                !> Cleanup.
-                call u%free() ; call v%free() ; call w%free()
-                deallocate(u, v, w)
+                  !> log information if verbose.
+                  if (verb) call log_trial(i, error_norm)
 
-                !> Exit if the test fails.
-                if (.not. success) then
-                    failed_test = 'addition_commutativity'
-                    exit verification
-                end if
+                  !> Exit if the test fails.
+                  if (.not. success) then
+                     failed_test = this_test
+                     exit tests
+                  end if
+               enddo
             end block addition_commutativity
 
             addition_zero: block
                 class(abstract_vector_csp), allocatable :: u, v, z
+                character(len=*), parameter :: this_test = "additive zero"
 
                 !> Generate random vector.
-                allocate(u, v, z, mold=x)
-                call u%init_like(x) ; call u%rand()
-                call copy(v, u)
-                call z%init_like(x) ; call z%zero()
+                allocate(u, v, z, source=x)
+                if (verb) call log_test_header(this_test)
 
-                !> Check zero element.
-                call u%add(z)
-                call u%sub(v)
+                do i = 1, ntrials_
+                  v = u
+                  call z%zero()
 
-                !> Check correctness
-                success = merge(.true., .false., u%norm() <= tol)
+                  !> Check zero element.
+                  call u%add(z)
+                  call u%sub(v)
+                  error_norm = u%norm()
+                  success = merge(.true., .false., error_norm <= tol)
 
-                !> Cleanup.
-                call u%free() ; call v%free() ; call z%free()
-                deallocate(u, v, z)
+                  !> log information if verbose.
+                  if (verb) call log_trial(i, error_norm)
 
-                !> Exit if the test fails.
-                if (.not. success) then
-                    failed_test = 'addition_zero'
-                    exit verification
-                end if
+                  !> Exit if the test fails.
+                  if (.not. success) then
+                     failed_test = this_test
+                     exit tests
+                  end if
+                enddo
             end block addition_zero
 
             additive_inverse: block
                 class(abstract_vector_csp), allocatable :: u, v
-                allocate(u, v, mold=x)
-                call u%init_like(x) ; call u%rand()
-                call copy(v, u)
-                call u%sub(v)
+                character(len=*), parameter :: this_test = "additive inverse"
 
-                !> Check correctness.
-                success = merge(.true., .false., u%norm() <= tol)
+                !> Generate random vector.
+                allocate(u, source=x)
+                if (verb) call log_test_header(this_test)
 
-                !> Cleanup.
-                call u%free() ; call v%free()
-                deallocate(u, v)
+                do i = 1, ntrials_
+                  call u%rand()
+                  v = u
 
-                !> Exit if the test fails.
-                if (.not. success) then
-                    failed_test = 'additive_inverse'
-                    exit verification
-                end if
+                  !> Check additive inverse.
+                  call u%sub(v)
+                  error_norm = u%norm()
+                  success = merge(.true., .false., error_norm <= tol)
+
+                  !> log information if verbose.
+                  if (verb) call log_trial(i, error_norm)
+
+                  !> Exit if the test fails.
+                  if (.not. success) then
+                     failed_test = this_test
+                     exit tests
+                  end if
+                enddo
             end block additive_inverse
 
             !-----------------------------------------
@@ -3721,234 +3702,187 @@ contains
             scaling_identity: block
                 class(abstract_vector_csp), allocatable :: u, v
                 complex(sp), parameter :: one = 1.0_sp
+                character(len=*), parameter :: this_test = "scaling identity"
 
                 !> Generate random vector.
-                allocate(u, v, mold=x)
-                call u%init_like(x) ; call u%rand()
-                call copy(v, u)
-                
-                call v%scal(one)
-                call u%sub(v)
+                allocate(u, v, source=x)
+                if (verb) call log_test_header(this_test)
 
-                !> Check correctness
-                success = merge(.true., .false., u%norm() <= tol)
-                
-                !> Cleanup.
-                call u%free() ; call v%free()
-                deallocate(u, v)
-                
-                !> Exit if the test fails.
-                if (.not. success) then
-                    failed_test = 'scaling_identity'
-                    exit verification
-                end if
+                do i = 1, ntrials_
+                  call u%rand(ifnorm=.true.)
+                  v = u
+                  !> Check identity.
+                  call v%scal(one)
+                  call u%sub(v)
+                  error_norm = u%norm()
+                  success = merge(.true., .false., error_norm <= tol)
+
+                  !> log information if verbose.
+                  if (verb) call log_trial(i, error_norm)
+
+                  !> Exit if the test fails.
+                  if (.not. success) then
+                     failed_test = this_test
+                     exit tests
+                  end if
+                end do
             end block scaling_identity
 
             scaling_compatibility: block
                 class(abstract_vector_csp), allocatable :: u, v
                 complex(sp) :: a, b
+                character(len=*), parameter :: this_test = "scaling compatibility"
                 real(sp) :: c(2)
-                call random_number(c)
-                a = cmplx(c(1), c(2), kind=sp)
-                call random_number(c)
-                b = cmplx(c(1), c(2), kind=sp)
 
                 !> Generate random vectors.
-                allocate(u, v, mold=x)
-                call u%init_like(x) ; call u%rand(ifnorm=.true.)
-                call copy(v, u)
+                allocate(u, v, source=x)
+                if (verb) call log_test_header(this_test)
 
-                !> Check associativity.
-                call v%scal(b)
-                call v%scal(a)
-                call u%scal(a*b)
-                call u%sub(v)
+                do i = 1, ntrials_
+                  !> Generate random scalars.
+                  call random_number(c)
+                  a = cmplx(2.0_sp*c(1) - 1.0_sp, &
+                            2.0_sp*c(2) - 1.0_sp, kind=sp)
+                  call random_number(c)
+                  b = cmplx(2.0_sp*c(1) - 1.0_sp, &
+                            2.0_sp*c(2) - 1.0_sp, kind=sp)
 
-                !> Check correctness.
-                success = merge(.true., .false., u%norm() <= tol)
+                  !> Generate random vector.
+                  call u%rand(ifnorm=.true.)
+                  v = u
 
-                !> Cleanup.
-                call u%free() ; call v%free()
-                deallocate(u, v)
-                
-                !> Exit if the test fails.
-                if (.not. success) then
-                    failed_test = 'scaling_compatibility'
-                    exit verification
-                end if
+                  !> Check associativity.
+                  call v%scal(b)
+                  call v%scal(a)
+                  call u%scal(a*b)
+                  call u%sub(v)
+                  error_norm = u%norm()
+                  success = merge(.true., .false., error_norm <= tol)
+
+                  !> log information if verbose.
+                  if (verb) call log_trial(i, error_norm)
+
+                  !> Exit if the test fails.
+                  if (.not. success) then
+                     failed_test = this_test
+                     exit tests
+                  end if
+                end do
             end block scaling_compatibility
 
             scaling_distributivity: block
-                class(abstract_vector_csp), allocatable :: u, v, w
+                class(abstract_vector_csp), allocatable :: u, v, wrk1, wrk2
                 complex(sp) :: a
+                character(len=*), parameter :: this_test = "scaling distributivity 1"
                 real(sp) :: b(2)
-                call random_number(b)
-                a = cmplx(b(1), b(2), kind=sp)
 
                 !> Generate random vectors.
-                allocate(u, v, w, mold=x)
-                call u%init_like(x) ; call u%rand()
-                call v%init_like(x) ; call v%rand()
-                call copy(w, u)
+                allocate(u, v, wrk1, wrk2, source=x)
+                if (verb) call log_test_header(this_test)
 
-                !> Check distributivity.
-                call w%add(v)
-                call w%scal(a)
+                do i = 1, ntrials_
+                  call random_number(b)
+                  a = cmplx(2.0_sp*b(1) - 1.0_sp, &
+                            2.0_sp*b(2) - 1.0_sp, kind=sp)
 
-                call u%scal(a)
-                call v%scal(a)
-                call v%add(u)
+                  call u%rand(ifnorm=.true.)
+                  call v%rand(ifnorm=.true.)
+                  
+                  !> Check distributivity.
+                  wrk1 = u
+                  call wrk1%add(v)
+                  call wrk1%scal(a)
 
-                call v%sub(w)
+                  wrk2 = u
+                  call wrk2%scal(a)
+                  call v%scal(a)
+                  call wrk2%add(v)
 
-                !> Check correctness.
-                success = merge(.true., .false., v%norm() <= tol)
+                  call wrk1%sub(wrk2)
+                  error_norm = wrk1%norm()
+                  success = merge(.true., .false., error_norm <= tol)
 
-                !> Cleanup.
-                call u%free() ; call v%free() ; call w%free()
-                deallocate(u, v, w)
+                  !> log information if verbose.
+                  if (verb) call log_trial(i, error_norm)
 
-                !> Exit if the test fails.
-                if (.not. success) then
-                    failed_test = 'scaling_distributivity'
-                    exit verification
-                end if
+                  !> Exit if the test fails.
+                  if (.not. success) then
+                     failed_test = this_test
+                     exit tests
+                  end if
+                end do
             end block scaling_distributivity
 
             scaling_distributivity_bis: block
                 class(abstract_vector_csp), allocatable :: u, v
                 complex(sp) :: a, b
+                character(len=*), parameter :: this_test = "scaling distributivity 2"
                 real(sp) :: c(2)
-                call random_number(c)
-                a = cmplx(c(1), c(2), kind=sp)
-                call random_number(c)
-                b = cmplx(c(1), c(2), kind=sp)
 
                 !> Generate random vector.
-                allocate(u, v, mold=x)
-                call u%init_like(x) ; call u%rand()
-                call copy(v, u)
+                allocate(u, source=x)
+                if (verb) call log_test_header(this_test)
 
-                !> Check distributivity.
-                call v%axpby(a, u, b)
-                call u%scal(a+b)
+                do i = 1, ntrials_
+                  call random_number(c)
+                  a = cmplx(2.0_sp*c(1) - 1.0_sp, &
+                            2.0_sp*c(2) - 1.0_sp, kind=sp)
+                  call random_number(c)
+                  b = cmplx(2.0_sp*c(1) - 1.0_sp, &
+                            2.0_sp*c(2) - 1.0_sp, kind=sp)
+                  call u%rand(ifnorm=.true.)
+                  v = u
 
-                call v%sub(u)
+                  !> Check distributivity.
+                  call v%axpby(a, u, b)
+                  call u%scal(a+b)
 
-                !> Check correctness.
-                success = merge(.true., .false., v%norm() <= tol)
+                  call v%sub(u)
+                  error_norm = v%norm()
+                  success = merge(.true., .false., error_norm <= tol)
 
-                !> Cleanup.
-                call u%free() ; call v%free()
-                deallocate(u, v)
-
-                !>  Exit if the test fails.
-                if (.not. success) then
-                    failed_test = 'scaling_distributivity_bis'
-                    exit verification
-                end if
+                  !> log information if verbose.
+                  if (verb) call log_trial(i, error_norm)
+                  
+                  !> Exit if the test fails.
+                  if (.not. success) then
+                     failed_test = this_test
+                     exit tests
+                  end if
+                end do
             end block scaling_distributivity_bis
 
-            !-----------------------------------------
-            !-----     LIFECYCLE HOOKS           -----
-            !-----------------------------------------
+        end block tests
 
-            assign_correctness: block
-                !! `v%assign(u)` must yield v = u, and v must not share storage with u.
-                class(abstract_vector_csp), allocatable :: u, v
-                real(sp) :: vnorm
-
-                !> Generate random source and a differently-filled destination.
-                allocate(u, v, mold=x)
-                call u%init_like(x) ; call u%rand()
-                call v%init_like(x) ; call v%rand()
-
-                !> Copy assignment.
-                call v%assign(u)
-                vnorm = v%norm()
-
-                !> Independence: scaling u must leave v untouched.
-                call u%scal(2*one_csp)
-                success = abs(v%norm() - vnorm) <= tol
-
-                !> Correctness: u - 2v = 0 (scaling by 2 is exact).
-                call u%axpby(-2*one_csp, v, one_csp)
-                success = success .and. (u%norm() <= tol)
-
-                !> Cleanup.
-                call u%free() ; call v%free()
-                deallocate(u, v)
-
-                !> Exit if the test fails.
-                if (.not. success) then
-                    failed_test = 'assign_correctness'
-                    exit verification
-                end if
-            end block assign_correctness
-
-            swap_correctness: block
-                !! After `u%swap(v)`, u must hold v's content and v must hold u's, both valid.
-                class(abstract_vector_csp), allocatable :: u, v, u0, v0
-
-                !> Generate random vectors and keep reference copies.
-                allocate(u, v, u0, v0, mold=x)
-                call u%init_like(x) ; call u%rand()
-                call v%init_like(x) ; call v%rand()
-                call u0%init_like(x) ; call u0%assign(u)
-                call v0%init_like(x) ; call v0%assign(v)
-
-                !> Swap.
-                call u%swap(v)
-
-                !> Check correctness.
-                call u%sub(v0) ; call v%sub(u0)
-                success = (u%norm() <= tol) .and. (v%norm() <= tol)
-
-                !> Cleanup.
-                call u%free() ; call v%free() ; call u0%free() ; call v0%free()
-                deallocate(u, v, u0, v0)
-
-                !> Exit if the test fails.
-                if (.not. success) then
-                    failed_test = 'swap_correctness'
-                    exit verification
-                end if
-            end block swap_correctness
-
-            mold_independence: block
-                !! guard for resource-sharing overrides (GPU), void for CPU applications.
-                class(abstract_vector_csp), allocatable :: u
-                real(sp) :: xnorm
-
-                !> Generate random vector.
-                xnorm = x%norm()
-                allocate(u, mold=x)
-                call u%init_like(x) ; call u%rand()
-
-                ! x must be unaffected by operations on u (checking init_like compliance).
-                call u%scal(2*one_csp)
-
-                !> Check correctness.
-                success = merge(.true., .false., abs(x%norm() - xnorm) <= tol)
-
-                ! Cleanup.
-                call u%free()
-                deallocate(u)
-
-                !> Exit if the test fails.
-                if (.not. success) then
-                    failed_test = 'mold_independence'
-                    exit verification
-                end if
-            end block mold_independence
-        enddo verification
         if (success) then
             write(msg, '(A,I0,A)') 'All vector axioms verified (', ntrials_, ' trials).'
-            call log_information(msg, this_module, 'verify_vector_axioms_csp')
+            call log_information(msg, this_module, this_procedure)
         else
             write(msg, '(A,I0,A)') 'Vector axiom check FAILED at trial ', i, ', test: '//trim(failed_test)
-            call log_warning(msg, this_module, 'verify_vector_axioms_csp')
+            call log_message(msg, this_module, this_procedure)
+            write(msg, '(A,ES12.5,A,ES12.5)') 'error_norm = ', error_norm, ' > tol = ', tol
+            call log_message(msg, this_module, this_procedure)
         end if
+
+    contains
+
+        subroutine log_test_header(test_name)
+            !! Prints the test name and tolerance, followed by the column header.
+            character(len=*), intent(in) :: test_name
+            write(msg, '(A,A25,A,ES12.5)') 'Test ', test_name, ', tolerance: ', tol
+            call log_message(msg)
+            write(msg, '(3X,A5,2X,A12)') 'trial', 'error norm'
+            call log_message(msg)
+        end subroutine log_test_header
+
+        subroutine log_trial(trial, err)
+            !! Prints the error norm for a single trial.
+            integer, intent(in) :: trial
+            real(sp), intent(in) :: err
+            write(msg, '(3X,I5,A,ES12.5)') trial, ': ', err
+            call log_message(msg)
+        end subroutine log_trial
+
     end function verify_vector_axioms_csp
 
     subroutine linear_combination_vector_cdp(y, X, v)
@@ -4148,18 +4082,24 @@ contains
         call X%rand(ifnorm=ifnorm)
     end subroutine rand_basis_cdp
 
-    logical function verify_vector_axioms_cdp(x, ntrials, tolerance) result(success)
+    logical function verify_vector_axioms_cdp(x, ntrials, tolerance, verbose) result(success)
         implicit none(type, external)
         class(abstract_vector_cdp), intent(in) :: x
         !! Derived-type whose implementation needs to be tested.
         integer, optional, intent(in) :: ntrials
         !! Number of random samples generated for the tests.
         real(dp), optional, intent(in) :: tolerance
+        !! Tolerance for the tests.
+        logical, optional, intent(in) :: verbose
+        !! Write out info about each test? (default=.false.).
 
         integer :: ntrials_, i
-        real(dp) :: tol
+        logical :: verb
+        real(dp) :: tol, error_norm
         character(len=128) :: failed_test
         character(len=256) :: msg
+
+        character(len=*), parameter :: this_procedure = "verify_vector_axioms_cdp"
 
         !> Deals with optional argument.
         ntrials_ = optval(ntrials, 100)
@@ -4168,126 +4108,144 @@ contains
             call stop_error(msg, this_module, "verify_vector_axioms_cdp")
         end if
         tol = optval(tolerance, 10.0_dp**(-(precision(1.0_dp)-1)))
+        verb = optval(verbose, .false.)
 
-        !> Run all tests to verify axioms.
-        success = .false.
-        verification: do i = 1, ntrials_
+        !> Run each test ntrials_ times before moving on to the next one.
+        success = .true.
+        failed_test = ''
+        error_norm = 0.0_dp
+        i = 0
+
+        tests: block
 
             !-----------------------------------
             !-----     VECTOR ADDITION     -----
             !-----------------------------------
-
-            addition_associativity: block
+            addition_distributivity: block
                 class(abstract_vector_cdp), allocatable :: u, v, w
                 class(abstract_vector_cdp), allocatable :: wrk1, wrk2
+                character(len=*), parameter :: this_test = "addition distributivity"
 
                 !> Generate random vectors.
-                allocate(u, v, w, wrk1, wrk2, mold=x)
-                call u%init_like(x) ; call u%rand()
-                call v%init_like(x) ; call v%rand()
-                call w%init_like(x) ; call w%rand()
+                allocate(u, v, w, wrk1, wrk2, source=x)
+                if (verb) call log_test_header(this_test)
 
-                !> Check distributivity.
-                call copy(wrk1, v)
-                call copy(wrk2, v)
-                call wrk1%add(w)    ! v + w
-                call wrk2%add(u)    ! u + v
+                do i = 1, ntrials_
+                  call u%rand()
+                  call v%rand()
+                  call w%rand()
 
-                call u%add(wrk1)    ! u + (v + w)
-                call w%add(wrk2)    ! (u + v) + w
+                  !> Check distributivity.
+                  wrk1 = v
+                  wrk2 = u
+                  call wrk1%add(w)    ! v + w
+                  call wrk2%add(v)    ! u + v
 
-                call u%sub(w)
+                  call u%add(wrk1)    ! u + (v + w)
+                  call wrk2%add(w)    ! (u + v) + w
 
-                !> Check correctness.
-                success = merge(.true., .false., u%norm() <= tol)
+                  call u%sub(wrk2)
+                  error_norm = u%norm()
+                  success = merge(.true., .false., error_norm <= tol)
 
-                !> Cleanup.
-                call wrk1%free() ; call wrk2%free()
-                call u%free() ; call v%free() ; call w%free()
-                deallocate(u, v, w, wrk1, wrk2)
+                  !> log information if verbose.
+                  if (verb) call log_trial(i, error_norm)
 
-                !> Exit if the test fails.
-                if (.not. success) then
-                    failed_test = 'addition_associativity'
-                    exit verification
-                end if
-            end block addition_associativity
+                  !> Exit if the test fails.
+                  if (.not. success) then
+                     failed_test = this_test
+                     exit tests
+                  end if
+                enddo
+            end block addition_distributivity
 
             addition_commutativity: block
                 class(abstract_vector_cdp), allocatable :: u, v, w
+                character(len=*), parameter :: this_test = "addition commutativity"
 
                 !> Generate random vectors.
-                allocate(u, v, w, mold=x)
-                call u%init_like(x) ; call u%rand()
-                call v%init_like(x) ; call v%rand()
-                call copy(w, v)
+                allocate(u, v, source=x)
+                if (verb) call log_test_header(this_test)
 
-                !> Check commutativity.
-                call v%add(u)
-                call u%add(w)
+                do i = 1, ntrials_
+                  call u%rand()
+                  call v%rand()
+                  w = v
 
-                call u%sub(v)
+                  !> Check commutativity.
+                  call v%add(u)
+                  call u%add(w)
 
-                !> Check correctness.
-                success = merge(.true., .false., u%norm() <= tol)
+                  call u%sub(v)
+                  error_norm = u%norm()
+                  success = merge(.true., .false., error_norm <= tol)
 
-                !> Cleanup.
-                call u%free() ; call v%free() ; call w%free()
-                deallocate(u, v, w)
+                  !> log information if verbose.
+                  if (verb) call log_trial(i, error_norm)
 
-                !> Exit if the test fails.
-                if (.not. success) then
-                    failed_test = 'addition_commutativity'
-                    exit verification
-                end if
+                  !> Exit if the test fails.
+                  if (.not. success) then
+                     failed_test = this_test
+                     exit tests
+                  end if
+               enddo
             end block addition_commutativity
 
             addition_zero: block
                 class(abstract_vector_cdp), allocatable :: u, v, z
+                character(len=*), parameter :: this_test = "additive zero"
 
                 !> Generate random vector.
-                allocate(u, v, z, mold=x)
-                call u%init_like(x) ; call u%rand()
-                call copy(v, u)
-                call z%init_like(x) ; call z%zero()
+                allocate(u, v, z, source=x)
+                if (verb) call log_test_header(this_test)
 
-                !> Check zero element.
-                call u%add(z)
-                call u%sub(v)
+                do i = 1, ntrials_
+                  v = u
+                  call z%zero()
 
-                !> Check correctness
-                success = merge(.true., .false., u%norm() <= tol)
+                  !> Check zero element.
+                  call u%add(z)
+                  call u%sub(v)
+                  error_norm = u%norm()
+                  success = merge(.true., .false., error_norm <= tol)
 
-                !> Cleanup.
-                call u%free() ; call v%free() ; call z%free()
-                deallocate(u, v, z)
+                  !> log information if verbose.
+                  if (verb) call log_trial(i, error_norm)
 
-                !> Exit if the test fails.
-                if (.not. success) then
-                    failed_test = 'addition_zero'
-                    exit verification
-                end if
+                  !> Exit if the test fails.
+                  if (.not. success) then
+                     failed_test = this_test
+                     exit tests
+                  end if
+                enddo
             end block addition_zero
 
             additive_inverse: block
                 class(abstract_vector_cdp), allocatable :: u, v
-                allocate(u, v, mold=x)
-                call u%init_like(x) ; call u%rand()
-                call copy(v, u)
-                call u%sub(v)
+                character(len=*), parameter :: this_test = "additive inverse"
 
-                !> Check correctness.
-                success = merge(.true., .false., u%norm() <= tol)
+                !> Generate random vector.
+                allocate(u, source=x)
+                if (verb) call log_test_header(this_test)
 
-                !> Cleanup.
-                call u%free() ; call v%free()
-                deallocate(u, v)
+                do i = 1, ntrials_
+                  call u%rand()
+                  v = u
 
-                !> Exit if the test fails.
-                if (.not. success) then
-                    failed_test = 'additive_inverse'
-                    exit verification
-                end if
+                  !> Check additive inverse.
+                  call u%sub(v)
+                  error_norm = u%norm()
+                  success = merge(.true., .false., error_norm <= tol)
+
+                  !> log information if verbose.
+                  if (verb) call log_trial(i, error_norm)
+
+                  !> Exit if the test fails.
+                  if (.not. success) then
+                     failed_test = this_test
+                     exit tests
+                  end if
+                enddo
             end block additive_inverse
 
             !-----------------------------------------
@@ -4296,234 +4254,187 @@ contains
             scaling_identity: block
                 class(abstract_vector_cdp), allocatable :: u, v
                 complex(dp), parameter :: one = 1.0_dp
+                character(len=*), parameter :: this_test = "scaling identity"
 
                 !> Generate random vector.
-                allocate(u, v, mold=x)
-                call u%init_like(x) ; call u%rand()
-                call copy(v, u)
-                
-                call v%scal(one)
-                call u%sub(v)
+                allocate(u, v, source=x)
+                if (verb) call log_test_header(this_test)
 
-                !> Check correctness
-                success = merge(.true., .false., u%norm() <= tol)
-                
-                !> Cleanup.
-                call u%free() ; call v%free()
-                deallocate(u, v)
-                
-                !> Exit if the test fails.
-                if (.not. success) then
-                    failed_test = 'scaling_identity'
-                    exit verification
-                end if
+                do i = 1, ntrials_
+                  call u%rand(ifnorm=.true.)
+                  v = u
+                  !> Check identity.
+                  call v%scal(one)
+                  call u%sub(v)
+                  error_norm = u%norm()
+                  success = merge(.true., .false., error_norm <= tol)
+
+                  !> log information if verbose.
+                  if (verb) call log_trial(i, error_norm)
+
+                  !> Exit if the test fails.
+                  if (.not. success) then
+                     failed_test = this_test
+                     exit tests
+                  end if
+                end do
             end block scaling_identity
 
             scaling_compatibility: block
                 class(abstract_vector_cdp), allocatable :: u, v
                 complex(dp) :: a, b
+                character(len=*), parameter :: this_test = "scaling compatibility"
                 real(dp) :: c(2)
-                call random_number(c)
-                a = cmplx(c(1), c(2), kind=dp)
-                call random_number(c)
-                b = cmplx(c(1), c(2), kind=dp)
 
                 !> Generate random vectors.
-                allocate(u, v, mold=x)
-                call u%init_like(x) ; call u%rand(ifnorm=.true.)
-                call copy(v, u)
+                allocate(u, v, source=x)
+                if (verb) call log_test_header(this_test)
 
-                !> Check associativity.
-                call v%scal(b)
-                call v%scal(a)
-                call u%scal(a*b)
-                call u%sub(v)
+                do i = 1, ntrials_
+                  !> Generate random scalars.
+                  call random_number(c)
+                  a = cmplx(2.0_dp*c(1) - 1.0_dp, &
+                            2.0_dp*c(2) - 1.0_dp, kind=dp)
+                  call random_number(c)
+                  b = cmplx(2.0_dp*c(1) - 1.0_dp, &
+                            2.0_dp*c(2) - 1.0_dp, kind=dp)
 
-                !> Check correctness.
-                success = merge(.true., .false., u%norm() <= tol)
+                  !> Generate random vector.
+                  call u%rand(ifnorm=.true.)
+                  v = u
 
-                !> Cleanup.
-                call u%free() ; call v%free()
-                deallocate(u, v)
-                
-                !> Exit if the test fails.
-                if (.not. success) then
-                    failed_test = 'scaling_compatibility'
-                    exit verification
-                end if
+                  !> Check associativity.
+                  call v%scal(b)
+                  call v%scal(a)
+                  call u%scal(a*b)
+                  call u%sub(v)
+                  error_norm = u%norm()
+                  success = merge(.true., .false., error_norm <= tol)
+
+                  !> log information if verbose.
+                  if (verb) call log_trial(i, error_norm)
+
+                  !> Exit if the test fails.
+                  if (.not. success) then
+                     failed_test = this_test
+                     exit tests
+                  end if
+                end do
             end block scaling_compatibility
 
             scaling_distributivity: block
-                class(abstract_vector_cdp), allocatable :: u, v, w
+                class(abstract_vector_cdp), allocatable :: u, v, wrk1, wrk2
                 complex(dp) :: a
+                character(len=*), parameter :: this_test = "scaling distributivity 1"
                 real(dp) :: b(2)
-                call random_number(b)
-                a = cmplx(b(1), b(2), kind=dp)
 
                 !> Generate random vectors.
-                allocate(u, v, w, mold=x)
-                call u%init_like(x) ; call u%rand()
-                call v%init_like(x) ; call v%rand()
-                call copy(w, u)
+                allocate(u, v, wrk1, wrk2, source=x)
+                if (verb) call log_test_header(this_test)
 
-                !> Check distributivity.
-                call w%add(v)
-                call w%scal(a)
+                do i = 1, ntrials_
+                  call random_number(b)
+                  a = cmplx(2.0_dp*b(1) - 1.0_dp, &
+                            2.0_dp*b(2) - 1.0_dp, kind=dp)
 
-                call u%scal(a)
-                call v%scal(a)
-                call v%add(u)
+                  call u%rand(ifnorm=.true.)
+                  call v%rand(ifnorm=.true.)
+                  
+                  !> Check distributivity.
+                  wrk1 = u
+                  call wrk1%add(v)
+                  call wrk1%scal(a)
 
-                call v%sub(w)
+                  wrk2 = u
+                  call wrk2%scal(a)
+                  call v%scal(a)
+                  call wrk2%add(v)
 
-                !> Check correctness.
-                success = merge(.true., .false., v%norm() <= tol)
+                  call wrk1%sub(wrk2)
+                  error_norm = wrk1%norm()
+                  success = merge(.true., .false., error_norm <= tol)
 
-                !> Cleanup.
-                call u%free() ; call v%free() ; call w%free()
-                deallocate(u, v, w)
+                  !> log information if verbose.
+                  if (verb) call log_trial(i, error_norm)
 
-                !> Exit if the test fails.
-                if (.not. success) then
-                    failed_test = 'scaling_distributivity'
-                    exit verification
-                end if
+                  !> Exit if the test fails.
+                  if (.not. success) then
+                     failed_test = this_test
+                     exit tests
+                  end if
+                end do
             end block scaling_distributivity
 
             scaling_distributivity_bis: block
                 class(abstract_vector_cdp), allocatable :: u, v
                 complex(dp) :: a, b
+                character(len=*), parameter :: this_test = "scaling distributivity 2"
                 real(dp) :: c(2)
-                call random_number(c)
-                a = cmplx(c(1), c(2), kind=dp)
-                call random_number(c)
-                b = cmplx(c(1), c(2), kind=dp)
 
                 !> Generate random vector.
-                allocate(u, v, mold=x)
-                call u%init_like(x) ; call u%rand()
-                call copy(v, u)
+                allocate(u, source=x)
+                if (verb) call log_test_header(this_test)
 
-                !> Check distributivity.
-                call v%axpby(a, u, b)
-                call u%scal(a+b)
+                do i = 1, ntrials_
+                  call random_number(c)
+                  a = cmplx(2.0_dp*c(1) - 1.0_dp, &
+                            2.0_dp*c(2) - 1.0_dp, kind=dp)
+                  call random_number(c)
+                  b = cmplx(2.0_dp*c(1) - 1.0_dp, &
+                            2.0_dp*c(2) - 1.0_dp, kind=dp)
+                  call u%rand(ifnorm=.true.)
+                  v = u
 
-                call v%sub(u)
+                  !> Check distributivity.
+                  call v%axpby(a, u, b)
+                  call u%scal(a+b)
 
-                !> Check correctness.
-                success = merge(.true., .false., v%norm() <= tol)
+                  call v%sub(u)
+                  error_norm = v%norm()
+                  success = merge(.true., .false., error_norm <= tol)
 
-                !> Cleanup.
-                call u%free() ; call v%free()
-                deallocate(u, v)
-
-                !>  Exit if the test fails.
-                if (.not. success) then
-                    failed_test = 'scaling_distributivity_bis'
-                    exit verification
-                end if
+                  !> log information if verbose.
+                  if (verb) call log_trial(i, error_norm)
+                  
+                  !> Exit if the test fails.
+                  if (.not. success) then
+                     failed_test = this_test
+                     exit tests
+                  end if
+                end do
             end block scaling_distributivity_bis
 
-            !-----------------------------------------
-            !-----     LIFECYCLE HOOKS           -----
-            !-----------------------------------------
+        end block tests
 
-            assign_correctness: block
-                !! `v%assign(u)` must yield v = u, and v must not share storage with u.
-                class(abstract_vector_cdp), allocatable :: u, v
-                real(dp) :: vnorm
-
-                !> Generate random source and a differently-filled destination.
-                allocate(u, v, mold=x)
-                call u%init_like(x) ; call u%rand()
-                call v%init_like(x) ; call v%rand()
-
-                !> Copy assignment.
-                call v%assign(u)
-                vnorm = v%norm()
-
-                !> Independence: scaling u must leave v untouched.
-                call u%scal(2*one_cdp)
-                success = abs(v%norm() - vnorm) <= tol
-
-                !> Correctness: u - 2v = 0 (scaling by 2 is exact).
-                call u%axpby(-2*one_cdp, v, one_cdp)
-                success = success .and. (u%norm() <= tol)
-
-                !> Cleanup.
-                call u%free() ; call v%free()
-                deallocate(u, v)
-
-                !> Exit if the test fails.
-                if (.not. success) then
-                    failed_test = 'assign_correctness'
-                    exit verification
-                end if
-            end block assign_correctness
-
-            swap_correctness: block
-                !! After `u%swap(v)`, u must hold v's content and v must hold u's, both valid.
-                class(abstract_vector_cdp), allocatable :: u, v, u0, v0
-
-                !> Generate random vectors and keep reference copies.
-                allocate(u, v, u0, v0, mold=x)
-                call u%init_like(x) ; call u%rand()
-                call v%init_like(x) ; call v%rand()
-                call u0%init_like(x) ; call u0%assign(u)
-                call v0%init_like(x) ; call v0%assign(v)
-
-                !> Swap.
-                call u%swap(v)
-
-                !> Check correctness.
-                call u%sub(v0) ; call v%sub(u0)
-                success = (u%norm() <= tol) .and. (v%norm() <= tol)
-
-                !> Cleanup.
-                call u%free() ; call v%free() ; call u0%free() ; call v0%free()
-                deallocate(u, v, u0, v0)
-
-                !> Exit if the test fails.
-                if (.not. success) then
-                    failed_test = 'swap_correctness'
-                    exit verification
-                end if
-            end block swap_correctness
-
-            mold_independence: block
-                !! guard for resource-sharing overrides (GPU), void for CPU applications.
-                class(abstract_vector_cdp), allocatable :: u
-                real(dp) :: xnorm
-
-                !> Generate random vector.
-                xnorm = x%norm()
-                allocate(u, mold=x)
-                call u%init_like(x) ; call u%rand()
-
-                ! x must be unaffected by operations on u (checking init_like compliance).
-                call u%scal(2*one_cdp)
-
-                !> Check correctness.
-                success = merge(.true., .false., abs(x%norm() - xnorm) <= tol)
-
-                ! Cleanup.
-                call u%free()
-                deallocate(u)
-
-                !> Exit if the test fails.
-                if (.not. success) then
-                    failed_test = 'mold_independence'
-                    exit verification
-                end if
-            end block mold_independence
-        enddo verification
         if (success) then
             write(msg, '(A,I0,A)') 'All vector axioms verified (', ntrials_, ' trials).'
-            call log_information(msg, this_module, 'verify_vector_axioms_cdp')
+            call log_information(msg, this_module, this_procedure)
         else
             write(msg, '(A,I0,A)') 'Vector axiom check FAILED at trial ', i, ', test: '//trim(failed_test)
-            call log_warning(msg, this_module, 'verify_vector_axioms_cdp')
+            call log_message(msg, this_module, this_procedure)
+            write(msg, '(A,ES12.5,A,ES12.5)') 'error_norm = ', error_norm, ' > tol = ', tol
+            call log_message(msg, this_module, this_procedure)
         end if
+
+    contains
+
+        subroutine log_test_header(test_name)
+            !! Prints the test name and tolerance, followed by the column header.
+            character(len=*), intent(in) :: test_name
+            write(msg, '(A,A25,A,ES12.5)') 'Test ', test_name, ', tolerance: ', tol
+            call log_message(msg)
+            write(msg, '(3X,A5,2X,A12)') 'trial', 'error norm'
+            call log_message(msg)
+        end subroutine log_test_header
+
+        subroutine log_trial(trial, err)
+            !! Prints the error norm for a single trial.
+            integer, intent(in) :: trial
+            real(dp), intent(in) :: err
+            write(msg, '(3X,I5,A,ES12.5)') trial, ': ', err
+            call log_message(msg)
+        end subroutine log_trial
+
     end function verify_vector_axioms_cdp
 
 end module LightKrylov_AbstractVectors

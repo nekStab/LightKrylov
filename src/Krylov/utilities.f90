@@ -335,42 +335,26 @@ contains
 
     module procedure is_orthonormal_rsp
         real(sp), dimension(size(X), size(X)) :: G
-        ortho = .true.
         G = Gram(X)
-        if (mnorm(G - eye(size(X)), "Fro") > rtol_sp) then
-            ! The basis is not orthonormal.
-            ortho = .false.
-        end if
+        ortho = mnorm(G - eye(size(X), mold=one_rsp), "Fro") <= rtol_sp
     end procedure is_orthonormal_rsp
 
     module procedure is_orthonormal_rdp
         real(dp), dimension(size(X), size(X)) :: G
-        ortho = .true.
         G = Gram(X)
-        if (mnorm(G - eye(size(X)), "Fro") > rtol_sp) then
-            ! The basis is not orthonormal.
-            ortho = .false.
-        end if
+        ortho = mnorm(G - eye(size(X), mold=one_rdp), "Fro") <= rtol_dp
     end procedure is_orthonormal_rdp
 
     module procedure is_orthonormal_csp
         complex(sp), dimension(size(X), size(X)) :: G
-        ortho = .true.
         G = Gram(X)
-        if (mnorm(G - eye(size(X)), "Fro") > rtol_sp) then
-            ! The basis is not orthonormal.
-            ortho = .false.
-        end if
+        ortho = mnorm(G - eye(size(X), mold=one_csp), "Fro") <= rtol_sp
     end procedure is_orthonormal_csp
 
     module procedure is_orthonormal_cdp
         complex(dp), dimension(size(X), size(X)) :: G
-        ortho = .true.
         G = Gram(X)
-        if (mnorm(G - eye(size(X)), "Fro") > rtol_sp) then
-            ! The basis is not orthonormal.
-            ortho = .false.
-        end if
+        ortho = mnorm(G - eye(size(X), mold=one_cdp), "Fro") <= rtol_dp
     end procedure is_orthonormal_cdp
 
     !----------------------------------------------
@@ -396,14 +380,16 @@ contains
         ! handle optional tol
         tol_ = optval(tol, atol_sp)
         n = size(X)
-        
+
         ! compute SVD of inner product matrix
+        allocate(M(n, n), source=zero_rsp)
         M = innerprod(Y, X)
-        allocate(S(n), U(n, n), VT(n, n))
+        allocate(S(n), source=zero_rsp)
+        allocate(U(n, n), VT(n, n), source=zero_rsp)
         call svd(M, S, U, VT)
 
         ! count + renormalize retained singular values; zero the rest
-        nretain = count(S / S(1) > tol_)
+        nretain = count(S > tol_ * S(1))
         call check_info(merge(-1, 0, nretain == 0), 'biorthonormalize_bases', &
             & this_module, this_procedure)
         S(:nretain) = one_rsp / sqrt(S(:nretain))
@@ -411,32 +397,13 @@ contains
 
         ! apply symmetric transformation in-place
         block
-            class(abstract_vector_rsp), allocatable, target :: wloc(:)
-            class(abstract_vector_rsp), pointer :: Xwrk(:)
-            integer :: iostat
-            character(len=100) :: errmsg
-
-            ! One work basis, reused for both projections: user-provided, or allocated here
-            ! and released once.
-            if (present(work)) then
-                call prepare_workspace(work, nretain, X(1), this_module, this_procedure)
-                Xwrk => work(1:nretain)
-            else
-                allocate(wloc(nretain), mold=X(1), stat=iostat, errmsg=errmsg)
-                call check_allocation(iostat, errmsg, this_module, this_procedure)
-                call init_like_basis(wloc, X(1))
-                Xwrk => wloc
-            endif
-
-            call linear_combination(Xwrk, X, matmul(transpose(VT(:nretain, :)), diag(S(:nretain))))
+            class(abstract_vector_rsp), allocatable :: Xwrk(:)
+            call linear_combination(Xwrk, X, matmul(hermitian(VT(:nretain, :)), diag(S(:nretain))))
             call copy(X(:nretain), Xwrk)
             call zero_basis(X(nretain+1:))
             call linear_combination(Xwrk, Y, matmul(U(:, :nretain), diag(S(:nretain))))
             call copy(Y(:nretain), Xwrk)
             call zero_basis(Y(nretain+1:))
-
-            if (.not. present(work)) call free_basis(wloc)
-            nullify(Xwrk)
         end block
 
         if (present(info)) info = nretain
@@ -463,14 +430,16 @@ contains
         ! handle optional tol
         tol_ = optval(tol, atol_dp)
         n = size(X)
-        
+
         ! compute SVD of inner product matrix
+        allocate(M(n, n), source=zero_rdp)
         M = innerprod(Y, X)
-        allocate(S(n), U(n, n), VT(n, n))
+        allocate(S(n), source=zero_rdp)
+        allocate(U(n, n), VT(n, n), source=zero_rdp)
         call svd(M, S, U, VT)
 
         ! count + renormalize retained singular values; zero the rest
-        nretain = count(S / S(1) > tol_)
+        nretain = count(S > tol_ * S(1))
         call check_info(merge(-1, 0, nretain == 0), 'biorthonormalize_bases', &
             & this_module, this_procedure)
         S(:nretain) = one_rdp / sqrt(S(:nretain))
@@ -478,32 +447,13 @@ contains
 
         ! apply symmetric transformation in-place
         block
-            class(abstract_vector_rdp), allocatable, target :: wloc(:)
-            class(abstract_vector_rdp), pointer :: Xwrk(:)
-            integer :: iostat
-            character(len=100) :: errmsg
-
-            ! One work basis, reused for both projections: user-provided, or allocated here
-            ! and released once.
-            if (present(work)) then
-                call prepare_workspace(work, nretain, X(1), this_module, this_procedure)
-                Xwrk => work(1:nretain)
-            else
-                allocate(wloc(nretain), mold=X(1), stat=iostat, errmsg=errmsg)
-                call check_allocation(iostat, errmsg, this_module, this_procedure)
-                call init_like_basis(wloc, X(1))
-                Xwrk => wloc
-            endif
-
-            call linear_combination(Xwrk, X, matmul(transpose(VT(:nretain, :)), diag(S(:nretain))))
+            class(abstract_vector_rdp), allocatable :: Xwrk(:)
+            call linear_combination(Xwrk, X, matmul(hermitian(VT(:nretain, :)), diag(S(:nretain))))
             call copy(X(:nretain), Xwrk)
             call zero_basis(X(nretain+1:))
             call linear_combination(Xwrk, Y, matmul(U(:, :nretain), diag(S(:nretain))))
             call copy(Y(:nretain), Xwrk)
             call zero_basis(Y(nretain+1:))
-
-            if (.not. present(work)) call free_basis(wloc)
-            nullify(Xwrk)
         end block
 
         if (present(info)) info = nretain
@@ -530,14 +480,16 @@ contains
         ! handle optional tol
         tol_ = optval(tol, atol_sp)
         n = size(X)
-        
+
         ! compute SVD of inner product matrix
+        allocate(M(n, n), source=zero_csp)
         M = innerprod(Y, X)
-        allocate(S(n), U(n, n), VT(n, n))
+        allocate(S(n), source=zero_rsp)
+        allocate(U(n, n), VT(n, n), source=zero_csp)
         call svd(M, S, U, VT)
 
         ! count + renormalize retained singular values; zero the rest
-        nretain = count(S / S(1) > tol_)
+        nretain = count(S > tol_ * S(1))
         call check_info(merge(-1, 0, nretain == 0), 'biorthonormalize_bases', &
             & this_module, this_procedure)
         S(:nretain) = one_rsp / sqrt(S(:nretain))
@@ -545,32 +497,13 @@ contains
 
         ! apply symmetric transformation in-place
         block
-            class(abstract_vector_csp), allocatable, target :: wloc(:)
-            class(abstract_vector_csp), pointer :: Xwrk(:)
-            integer :: iostat
-            character(len=100) :: errmsg
-
-            ! One work basis, reused for both projections: user-provided, or allocated here
-            ! and released once.
-            if (present(work)) then
-                call prepare_workspace(work, nretain, X(1), this_module, this_procedure)
-                Xwrk => work(1:nretain)
-            else
-                allocate(wloc(nretain), mold=X(1), stat=iostat, errmsg=errmsg)
-                call check_allocation(iostat, errmsg, this_module, this_procedure)
-                call init_like_basis(wloc, X(1))
-                Xwrk => wloc
-            endif
-
+            class(abstract_vector_csp), allocatable :: Xwrk(:)
             call linear_combination(Xwrk, X, matmul(hermitian(VT(:nretain, :)), diag(S(:nretain))))
             call copy(X(:nretain), Xwrk)
             call zero_basis(X(nretain+1:))
             call linear_combination(Xwrk, Y, matmul(U(:, :nretain), diag(S(:nretain))))
             call copy(Y(:nretain), Xwrk)
             call zero_basis(Y(nretain+1:))
-
-            if (.not. present(work)) call free_basis(wloc)
-            nullify(Xwrk)
         end block
 
         if (present(info)) info = nretain
@@ -597,14 +530,16 @@ contains
         ! handle optional tol
         tol_ = optval(tol, atol_dp)
         n = size(X)
-        
+
         ! compute SVD of inner product matrix
+        allocate(M(n, n), source=zero_cdp)
         M = innerprod(Y, X)
-        allocate(S(n), U(n, n), VT(n, n))
+        allocate(S(n), source=zero_rdp)
+        allocate(U(n, n), VT(n, n), source=zero_cdp)
         call svd(M, S, U, VT)
 
         ! count + renormalize retained singular values; zero the rest
-        nretain = count(S / S(1) > tol_)
+        nretain = count(S > tol_ * S(1))
         call check_info(merge(-1, 0, nretain == 0), 'biorthonormalize_bases', &
             & this_module, this_procedure)
         S(:nretain) = one_rdp / sqrt(S(:nretain))
@@ -612,32 +547,13 @@ contains
 
         ! apply symmetric transformation in-place
         block
-            class(abstract_vector_cdp), allocatable, target :: wloc(:)
-            class(abstract_vector_cdp), pointer :: Xwrk(:)
-            integer :: iostat
-            character(len=100) :: errmsg
-
-            ! One work basis, reused for both projections: user-provided, or allocated here
-            ! and released once.
-            if (present(work)) then
-                call prepare_workspace(work, nretain, X(1), this_module, this_procedure)
-                Xwrk => work(1:nretain)
-            else
-                allocate(wloc(nretain), mold=X(1), stat=iostat, errmsg=errmsg)
-                call check_allocation(iostat, errmsg, this_module, this_procedure)
-                call init_like_basis(wloc, X(1))
-                Xwrk => wloc
-            endif
-
+            class(abstract_vector_cdp), allocatable :: Xwrk(:)
             call linear_combination(Xwrk, X, matmul(hermitian(VT(:nretain, :)), diag(S(:nretain))))
             call copy(X(:nretain), Xwrk)
             call zero_basis(X(nretain+1:))
             call linear_combination(Xwrk, Y, matmul(U(:, :nretain), diag(S(:nretain))))
             call copy(Y(:nretain), Xwrk)
             call zero_basis(Y(nretain+1:))
-
-            if (.not. present(work)) call free_basis(wloc)
-            nullify(Xwrk)
         end block
 
         if (present(info)) info = nretain

@@ -121,12 +121,8 @@ contains
     #:for kind, type in RC_KINDS_TYPES
     module procedure is_orthonormal_${type[0]}$${kind}$
         ${type}$, dimension(size(X), size(X)) :: G
-        ortho = .true.
         G = Gram(X)
-        if (mnorm(G - eye(size(X)), "Fro") > rtol_sp) then
-            ! The basis is not orthonormal.
-            ortho = .false.
-        end if
+        ortho = mnorm(G - eye(size(X), mold=one_${type[0]}$${kind}$), "Fro") <= rtol_${kind}$
     end procedure is_orthonormal_${type[0]}$${kind}$
 
     #:endfor
@@ -154,14 +150,16 @@ contains
         ! handle optional tol
         tol_ = optval(tol, atol_${kind}$)
         n = size(X)
-        
+
         ! compute SVD of inner product matrix
+        allocate(M(n, n), source=zero_${type[0]}$${kind}$)
         M = innerprod(Y, X)
-        allocate(S(n), U(n, n), VT(n, n))
+        allocate(S(n), source=zero_r${kind}$)
+        allocate(U(n, n), VT(n, n), source=zero_${type[0]}$${kind}$)
         call svd(M, S, U, VT)
 
         ! count + renormalize retained singular values; zero the rest
-        nretain = count(S / S(1) > tol_)
+        nretain = count(S > tol_ * S(1))
         call check_info(merge(-1, 0, nretain == 0), 'biorthonormalize_bases', &
             & this_module, this_procedure)
         S(:nretain) = one_r${kind}$ / sqrt(S(:nretain))
@@ -169,36 +167,13 @@ contains
 
         ! apply symmetric transformation in-place
         block
-            class(abstract_vector_${type[0]}$${kind}$), allocatable, target :: wloc(:)
-            class(abstract_vector_${type[0]}$${kind}$), pointer :: Xwrk(:)
-            integer :: iostat
-            character(len=100) :: errmsg
-
-            ! One work basis, reused for both projections: user-provided, or allocated here
-            ! and released once.
-            if (present(work)) then
-                call prepare_workspace(work, nretain, X(1), this_module, this_procedure)
-                Xwrk => work(1:nretain)
-            else
-                allocate(wloc(nretain), mold=X(1), stat=iostat, errmsg=errmsg)
-                call check_allocation(iostat, errmsg, this_module, this_procedure)
-                call init_like_basis(wloc, X(1))
-                Xwrk => wloc
-            endif
-
-            #:if type[0] == "r"
-            call linear_combination(Xwrk, X, matmul(transpose(VT(:nretain, :)), diag(S(:nretain))))
-            #:else
+            class(abstract_vector_${type[0]}$${kind}$), allocatable :: Xwrk(:)
             call linear_combination(Xwrk, X, matmul(hermitian(VT(:nretain, :)), diag(S(:nretain))))
-            #:endif
             call copy(X(:nretain), Xwrk)
             call zero_basis(X(nretain+1:))
             call linear_combination(Xwrk, Y, matmul(U(:, :nretain), diag(S(:nretain))))
             call copy(Y(:nretain), Xwrk)
             call zero_basis(Y(nretain+1:))
-
-            if (.not. present(work)) call free_basis(wloc)
-            nullify(Xwrk)
         end block
 
         if (present(info)) info = nretain
