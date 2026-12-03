@@ -174,6 +174,7 @@ module LightKrylov
     public :: krylov_exptA
     public :: kexpm_sp_opts, kexpm_sp_metadata
     public :: kexpm_dp_opts, kexpm_dp_metadata
+    public :: kexpm_work_size
     public :: kexpm_workspace_rsp
     public :: kexpm_workspace_rdp
     public :: kexpm_workspace_csp

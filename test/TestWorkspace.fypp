@@ -16,8 +16,8 @@ module TestWorkspace
     !! Both trials must reproduce the reference result. The log line of each check names the
     !! trial (`info` column) and the quantity compared (`eq` column).
     !!
-    !! These tests do not detect hidden internal allocations (the test vector types manage
-    !! their own memory); that is checked separately with a resource-counting vector type.
+    !! Each test also checks that the routine used the workspace (all vectors shaped by
+    !! `init_like`). Hidden internal allocations are not detected.
     ! Testdrive
     use testdrive, only: new_unittest, unittest_type, error_type, check
     ! LightKrylov
@@ -87,6 +87,8 @@ contains
 
     subroutine test_gmres_work_${type[0]}$${kind}$(error)
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = 'test_gmres_work_${type[0]}$${kind}$'
         type(linop_${type[0]}$${kind}$), allocatable :: A
         type(vector_${type[0]}$${kind}$), allocatable :: b, xref, x
         type(vector_${type[0]}$${kind}$), allocatable :: work(:)
@@ -102,24 +104,27 @@ contains
 
         ! Reference: workspace allocated by the solver.
         call gmres(A, b, xref, info, rtol=rtol_${kind}$, atol=atol_${kind}$, options=opts)
-        call check_info(info, 'gmres', module=this_module_long, procedure='test_gmres_work_${type[0]}$${kind}$')
+        call check_info(info, 'gmres', module=this_module_long, procedure=this_test)
 
         ! Caller-provided workspace, used for two consecutive solves.
         allocate(work(gmres_work_size(test_size)))
         do trial = 1, 2
             x = vector_${type[0]}$${kind}$() ; call x%zero()
             call gmres(A, b, x, info, rtol=rtol_${kind}$, atol=atol_${kind}$, options=opts, work=work)
-            call check_info(info, 'gmres', module=this_module_long, procedure='test_gmres_work_${type[0]}$${kind}$')
+            call check_info(info, 'gmres', module=this_module_long, procedure=this_test)
             call x%sub(xref) ; err = x%norm() / xref%norm()
             call get_err_str(msg, "max err: ", err)
             call check(error, err < rtol_${kind}$)
-            call check_test(error, 'test_gmres_work_${type[0]}$${kind}$', &
-                          & info=trial_info(trial), eq='x(work) == x(internal)', context=msg)
+            call check_test(error, this_test, info=trial_info(trial), eq='x(work) == x(internal)', context=msg)
         enddo
+        call check(error, all(work%is_initialized))
+        call check_test(error, this_test, info='workspace used', eq='all(work%is_initialized)')
     end subroutine test_gmres_work_${type[0]}$${kind}$
 
     subroutine test_fgmres_work_${type[0]}$${kind}$(error)
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = 'test_fgmres_work_${type[0]}$${kind}$'
         type(linop_${type[0]}$${kind}$), allocatable :: A
         type(vector_${type[0]}$${kind}$), allocatable :: b, xref, x
         type(vector_${type[0]}$${kind}$), allocatable :: work(:)
@@ -134,23 +139,26 @@ contains
         opts = fgmres_${kind}$_opts(kdim=test_size)
 
         call fgmres(A, b, xref, info, rtol=rtol_${kind}$, atol=atol_${kind}$, options=opts)
-        call check_info(info, 'fgmres', module=this_module_long, procedure='test_fgmres_work_${type[0]}$${kind}$')
+        call check_info(info, 'fgmres', module=this_module_long, procedure=this_test)
 
         allocate(work(fgmres_work_size(test_size)))
         do trial = 1, 2
             x = vector_${type[0]}$${kind}$() ; call x%zero()
             call fgmres(A, b, x, info, rtol=rtol_${kind}$, atol=atol_${kind}$, options=opts, work=work)
-            call check_info(info, 'fgmres', module=this_module_long, procedure='test_fgmres_work_${type[0]}$${kind}$')
+            call check_info(info, 'fgmres', module=this_module_long, procedure=this_test)
             call x%sub(xref) ; err = x%norm() / xref%norm()
             call get_err_str(msg, "max err: ", err)
             call check(error, err < rtol_${kind}$)
-            call check_test(error, 'test_fgmres_work_${type[0]}$${kind}$', &
-                          & info=trial_info(trial), eq='x(work) == x(internal)', context=msg)
+            call check_test(error, this_test, info=trial_info(trial), eq='x(work) == x(internal)', context=msg)
         enddo
+        call check(error, all(work%is_initialized))
+        call check_test(error, this_test, info='workspace used', eq='all(work%is_initialized)')
     end subroutine test_fgmres_work_${type[0]}$${kind}$
 
     subroutine test_cg_work_${type[0]}$${kind}$(error)
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = 'test_cg_work_${type[0]}$${kind}$'
         #:if type[0] == "r"
         type(spd_linop_${type[0]}$${kind}$), allocatable :: A
         #:else
@@ -173,19 +181,20 @@ contains
         opts = cg_${kind}$_opts(maxiter=2*test_size)
 
         call cg(A, b, xref, info, rtol=rtol_${kind}$, atol=atol_${kind}$, options=opts)
-        call check_info(info, 'cg', module=this_module_long, procedure='test_cg_work_${type[0]}$${kind}$')
+        call check_info(info, 'cg', module=this_module_long, procedure=this_test)
 
         allocate(work(cg_work_size()))
         do trial = 1, 2
             x = vector_${type[0]}$${kind}$() ; call x%zero()
             call cg(A, b, x, info, rtol=rtol_${kind}$, atol=atol_${kind}$, options=opts, work=work)
-            call check_info(info, 'cg', module=this_module_long, procedure='test_cg_work_${type[0]}$${kind}$')
+            call check_info(info, 'cg', module=this_module_long, procedure=this_test)
             call x%sub(xref) ; err = x%norm() / xref%norm()
             call get_err_str(msg, "max err: ", err)
             call check(error, err < rtol_${kind}$)
-            call check_test(error, 'test_cg_work_${type[0]}$${kind}$', &
-                          & info=trial_info(trial), eq='x(work) == x(internal)', context=msg)
+            call check_test(error, this_test, info=trial_info(trial), eq='x(work) == x(internal)', context=msg)
         enddo
+        call check(error, all(work%is_initialized))
+        call check_test(error, this_test, info='workspace used', eq='all(work%is_initialized)')
     end subroutine test_cg_work_${type[0]}$${kind}$
 
     !--------------------------------------------------------
@@ -197,6 +206,8 @@ contains
         !! Same Toeplitz problem as the Krylov-Schur eigs test (nev < n, so restarts happen
         !! and the Krylov-Schur part of the workspace is used).
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = 'test_eigs_work_${type[0]}$${kind}$'
         type(linop_${type[0]}$${kind}$), allocatable :: A
         type(vector_${type[0]}$${kind}$), allocatable :: X(:), x0
         type(vector_${type[0]}$${kind}$), allocatable :: work(:)
@@ -221,24 +232,27 @@ contains
 
         allocate(X(nev)) ; call zero_basis(X)
         call eigs(A, X, eigvals_ref, residuals, info, x0=x0, tolerance=atol_${kind}$)
-        call check_info(info, 'eigs', module=this_module_long, procedure='test_eigs_work_${type[0]}$${kind}$')
+        call check_info(info, 'eigs', module=this_module_long, procedure=this_test)
 
         allocate(work(eigs_work_size(nev)))
         do trial = 1, 2
             call zero_basis(X)
             call eigs(A, X, eigvals, residuals, info, x0=x0, tolerance=atol_${kind}$, work=work)
-            call check_info(info, 'eigs', module=this_module_long, procedure='test_eigs_work_${type[0]}$${kind}$')
+            call check_info(info, 'eigs', module=this_module_long, procedure=this_test)
             err = maxval(abs(eigvals - eigvals_ref))
             call get_err_str(msg, "max err: ", err)
             call check(error, err < rtol_${kind}$)
-            call check_test(error, 'test_eigs_work_${type[0]}$${kind}$', &
-                          & info=trial_info(trial), eq='evals(work) == evals(internal)', context=msg)
+            call check_test(error, this_test, info=trial_info(trial), eq='evals(work) == evals(internal)', context=msg)
         enddo
+        call check(error, all(work%is_initialized))
+        call check_test(error, this_test, info='workspace used', eq='all(work%is_initialized)')
     end subroutine test_eigs_work_${type[0]}$${kind}$
     #:endif
 
     subroutine test_eighs_work_${type[0]}$${kind}$(error)
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = 'test_eighs_work_${type[0]}$${kind}$'
         #:if type[0] == "r"
         type(spd_linop_${type[0]}$${kind}$), allocatable :: A
         #:else
@@ -269,23 +283,26 @@ contains
 
         allocate(X(test_size)) ; call zero_basis(X)
         call eighs(A, X, eigvals_ref, residuals, info, x0=x0, tolerance=atol_${kind}$)
-        call check_info(info, 'eighs', module=this_module_long, procedure='test_eighs_work_${type[0]}$${kind}$')
+        call check_info(info, 'eighs', module=this_module_long, procedure=this_test)
 
         allocate(work(eighs_work_size(test_size)))
         do trial = 1, 2
             call zero_basis(X)
             call eighs(A, X, eigvals, residuals, info, x0=x0, tolerance=atol_${kind}$, work=work)
-            call check_info(info, 'eighs', module=this_module_long, procedure='test_eighs_work_${type[0]}$${kind}$')
+            call check_info(info, 'eighs', module=this_module_long, procedure=this_test)
             err = maxval(abs(eigvals - eigvals_ref))
             call get_err_str(msg, "max err: ", err)
             call check(error, err < rtol_${kind}$)
-            call check_test(error, 'test_eighs_work_${type[0]}$${kind}$', &
-                          & info=trial_info(trial), eq='evals(work) == evals(internal)', context=msg)
+            call check_test(error, this_test, info=trial_info(trial), eq='evals(work) == evals(internal)', context=msg)
         enddo
+        call check(error, all(work%is_initialized))
+        call check_test(error, this_test, info='workspace used', eq='all(work%is_initialized)')
     end subroutine test_eighs_work_${type[0]}$${kind}$
 
     subroutine test_svds_work_${type[0]}$${kind}$(error)
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = 'test_svds_work_${type[0]}$${kind}$'
         type(linop_${type[0]}$${kind}$), allocatable :: A
         type(vector_${type[0]}$${kind}$), allocatable :: U(:), V(:), u0
         type(vector_${type[0]}$${kind}$), allocatable :: uwork(:), vwork(:)
@@ -307,19 +324,20 @@ contains
 
         allocate(U(test_size), V(test_size)) ; call zero_basis(U) ; call zero_basis(V)
         call svds(A, U, S_ref, V, residuals, info, u0=u0, tolerance=atol_${kind}$)
-        call check_info(info, 'svds', module=this_module_long, procedure='test_svds_work_${type[0]}$${kind}$')
+        call check_info(info, 'svds', module=this_module_long, procedure=this_test)
 
         allocate(uwork(svds_work_size(test_size)), vwork(svds_work_size(test_size)))
         do trial = 1, 2
             call zero_basis(U) ; call zero_basis(V)
             call svds(A, U, S, V, residuals, info, u0=u0, tolerance=atol_${kind}$, uwork=uwork, vwork=vwork)
-            call check_info(info, 'svds', module=this_module_long, procedure='test_svds_work_${type[0]}$${kind}$')
+            call check_info(info, 'svds', module=this_module_long, procedure=this_test)
             err = maxval(abs(S - S_ref))
             call get_err_str(msg, "max err: ", err)
             call check(error, err < rtol_${kind}$)
-            call check_test(error, 'test_svds_work_${type[0]}$${kind}$', &
-                          & info=trial_info(trial), eq='S(work) == S(internal)', context=msg)
+            call check_test(error, this_test, info=trial_info(trial), eq='S(work) == S(internal)', context=msg)
         enddo
+        call check(error, all(uwork%is_initialized) .and. all(vwork%is_initialized))
+        call check_test(error, this_test, info='workspace used', eq='all(uwork%is_initialized .and. vwork%is_initialized)')
     end subroutine test_svds_work_${type[0]}$${kind}$
 
     !-------------------------------------------------------------
@@ -328,6 +346,8 @@ contains
 
     subroutine test_kexpm_work_${type[0]}$${kind}$(error)
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = 'test_kexpm_work_${type[0]}$${kind}$'
         type(linop_${type[0]}$${kind}$), allocatable :: A
         type(vector_${type[0]}$${kind}$), allocatable :: Q, Xref, X
         type(vector_${type[0]}$${kind}$), allocatable :: work(:)
@@ -342,25 +362,28 @@ contains
         allocate(Xref) ; call Xref%zero()
 
         call kexpm(Xref, A, Q, tau, rtol_${kind}$, info, kdim=nkmax)
-        call check_info(info, 'kexpm', module=this_module_long, procedure='test_kexpm_work_${type[0]}$${kind}$')
+        call check_info(info, 'kexpm', module=this_module_long, procedure=this_test)
 
         allocate(work(kexpm_work_size(nkmax)))
         do trial = 1, 2
             X = vector_${type[0]}$${kind}$() ; call X%zero()
-            call kexpm(X, A, Q, tau, rtol_${kind}$, info, kdim=nkmax, work=work)
-            call check_info(info, 'kexpm', module=this_module_long, procedure='test_kexpm_work_${type[0]}$${kind}$')
+            call kexpm(X, A, Q, tau, rtol_${kind}$, info, kdim=nkmax, X=work)
+            call check_info(info, 'kexpm', module=this_module_long, procedure=this_test)
             call X%sub(Xref) ; err = X%norm() / Xref%norm()
             call get_err_str(msg, "max err: ", err)
             call check(error, err < rtol_${kind}$)
-            call check_test(error, 'test_kexpm_work_${type[0]}$${kind}$', &
-                          & info=trial_info(trial), eq='expm(work) == expm(internal)', context=msg)
+            call check_test(error, this_test, info=trial_info(trial), eq='expm(work) == expm(internal)', context=msg)
         enddo
+        call check(error, all(work%is_initialized))
+        call check_test(error, this_test, info='workspace used', eq='all(work%is_initialized)')
     end subroutine test_kexpm_work_${type[0]}$${kind}$
 
     subroutine test_newton_work_${type[0]}$${kind}$(error)
         !! Newton-Krylov on the Roessler system, the workspace holding both the Newton work
         !! vectors and the GMRES workspace forwarded to the linear solver.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = 'test_newton_work_${type[0]}$${kind}$'
         type(roessler_${type[0]}$${kind}$), allocatable :: sys
         type(state_vector_${type[0]}$${kind}$), allocatable :: X, fp1, fp2
         type(state_vector_${type[0]}$${kind}$), allocatable :: work(:)
@@ -384,9 +407,10 @@ contains
             call X%sub(fp1) ; err = X%norm()
             call get_err_str(msg, "max err: ", err)
             call check(error, err < rtol_${kind}$)
-            call check_test(error, 'test_newton_work_${type[0]}$${kind}$', &
-                          & info=newton_trial_info(trial), eq='X == analytical fixed point', context=msg)
+            call check_test(error, this_test, info=newton_trial_info(trial), eq='X == analytical fixed point', context=msg)
         enddo
+        call check(error, all(work%is_initialized))
+        call check_test(error, this_test, info='workspace used', eq='all(work%is_initialized)')
     end subroutine test_newton_work_${type[0]}$${kind}$
 
     #:endfor

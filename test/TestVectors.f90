@@ -219,6 +219,7 @@ contains
             call X(i)%rand()
         end do
         call random_number(v)
+        allocate(y, mold=X(1))
         call linear_combination(y, X, v)
         block
             real(sp) :: expected(n)
@@ -249,6 +250,7 @@ contains
             call X(i)%rand()
         end do
         call random_number(B)
+        allocate(Y(m), mold=X(1))
         call linear_combination(Y, X, B)
         block
             real(sp) :: expected(n, m)
@@ -616,6 +618,7 @@ contains
             call X(i)%rand()
         end do
         call random_number(v)
+        allocate(y, mold=X(1))
         call linear_combination(y, X, v)
         block
             real(dp) :: expected(n)
@@ -646,6 +649,7 @@ contains
             call X(i)%rand()
         end do
         call random_number(B)
+        allocate(Y(m), mold=X(1))
         call linear_combination(Y, X, B)
         block
             real(dp) :: expected(n, m)
@@ -1015,6 +1019,7 @@ contains
         end do
         call random_number(v%re)
         call random_number(v%im)
+        allocate(y, mold=X(1))
         call linear_combination(y, X, v)
         block
             complex(sp) :: expected(n)
@@ -1046,6 +1051,7 @@ contains
         end do
         call random_number(B%re)
         call random_number(B%im)
+        allocate(Y(m), mold=X(1))
         call linear_combination(Y, X, B)
         block
             complex(sp) :: expected(n, m)
@@ -1417,6 +1423,7 @@ contains
         end do
         call random_number(v%re)
         call random_number(v%im)
+        allocate(y, mold=X(1))
         call linear_combination(y, X, v)
         block
             complex(dp) :: expected(n)
@@ -1448,6 +1455,7 @@ contains
         end do
         call random_number(B%re)
         call random_number(B%im)
+        allocate(Y(m), mold=X(1))
         call linear_combination(Y, X, B)
         block
             complex(dp) :: expected(n, m)

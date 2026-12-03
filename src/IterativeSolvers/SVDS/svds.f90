@@ -76,7 +76,7 @@ contains
         nsv = size(U)
         kdim_   = optval(kdim, 4*nsv)
         tol     = optval(tolerance, rtol_sp)
-        outpost = optval(write_intermediate, .false.)
+        outpost = optval(write_intermediate, .true.)
 
         ! Workspaces: user-provided, or allocated here and released at exit.
         nwork = svds_work_size(nsv, kdim_)
@@ -196,7 +196,7 @@ contains
         nsv = size(U)
         kdim_   = optval(kdim, 4*nsv)
         tol     = optval(tolerance, rtol_dp)
-        outpost = optval(write_intermediate, .false.)
+        outpost = optval(write_intermediate, .true.)
 
         ! Workspaces: user-provided, or allocated here and released at exit.
         nwork = svds_work_size(nsv, kdim_)
@@ -316,7 +316,7 @@ contains
         nsv = size(U)
         kdim_   = optval(kdim, 4*nsv)
         tol     = optval(tolerance, rtol_sp)
-        outpost = optval(write_intermediate, .false.)
+        outpost = optval(write_intermediate, .true.)
 
         ! Workspaces: user-provided, or allocated here and released at exit.
         nwork = svds_work_size(nsv, kdim_)
@@ -436,7 +436,7 @@ contains
         nsv = size(U)
         kdim_   = optval(kdim, 4*nsv)
         tol     = optval(tolerance, rtol_dp)
-        outpost = optval(write_intermediate, .false.)
+        outpost = optval(write_intermediate, .true.)
 
         ! Workspaces: user-provided, or allocated here and released at exit.
         nwork = svds_work_size(nsv, kdim_)

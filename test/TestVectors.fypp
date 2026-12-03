@@ -231,6 +231,7 @@ contains
         #:else
         call random_number(v)
         #:endif
+        allocate(y, mold=X(1))
         call linear_combination(y, X, v)
         block
             ${type}$ :: expected(n)
@@ -266,6 +267,7 @@ contains
         #:else
         call random_number(B)
         #:endif
+        allocate(Y(m), mold=X(1))
         call linear_combination(Y, X, B)
         block
             ${type}$ :: expected(n, m)

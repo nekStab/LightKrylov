@@ -84,7 +84,7 @@ contains
         nev = size(X)
         kdim_   = optval(kdim, 4*nev)
         tol     = optval(tolerance, rtol_sp)
-        outpost = optval(write_intermediate, .false.)
+        outpost = optval(write_intermediate, .true.)
 
         ! Workspace: user-provided, or allocated here and released at exit.
         nwork = eighs_work_size(nev, kdim_)
@@ -198,7 +198,7 @@ contains
         nev = size(X)
         kdim_   = optval(kdim, 4*nev)
         tol     = optval(tolerance, rtol_dp)
-        outpost = optval(write_intermediate, .false.)
+        outpost = optval(write_intermediate, .true.)
 
         ! Workspace: user-provided, or allocated here and released at exit.
         nwork = eighs_work_size(nev, kdim_)
@@ -312,7 +312,7 @@ contains
         nev = size(X)
         kdim_   = optval(kdim, 4*nev)
         tol     = optval(tolerance, rtol_sp)
-        outpost = optval(write_intermediate, .false.)
+        outpost = optval(write_intermediate, .true.)
 
         ! Workspace: user-provided, or allocated here and released at exit.
         nwork = eighs_work_size(nev, kdim_)
@@ -426,7 +426,7 @@ contains
         nev = size(X)
         kdim_   = optval(kdim, 4*nev)
         tol     = optval(tolerance, rtol_dp)
-        outpost = optval(write_intermediate, .false.)
+        outpost = optval(write_intermediate, .true.)
 
         ! Workspace: user-provided, or allocated here and released at exit.
         nwork = eighs_work_size(nev, kdim_)

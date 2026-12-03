@@ -143,6 +143,7 @@ module LightKrylov
     #:for kind in REAL_KINDS
     public :: kexpm_${kind}$_opts, kexpm_${kind}$_metadata
     #:endfor
+    public :: kexpm_work_size
     #:for kind, type in RC_KINDS_TYPES
     public :: kexpm_workspace_${type[0]}$${kind}$
     #:endfor
