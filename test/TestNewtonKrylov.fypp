@@ -47,6 +47,8 @@ contains
     subroutine test_linearization_consistency_${type[0]}$${kind}$(error)
       ! Error type.
       type(error_type), allocatable, intent(out) :: error
+      ! internal
+      character(len=*), parameter :: this_test = "test_linearization_consistency_${type[0]}$${kind}$"
       ! Roessler system
       type(roessler_${type[0]}$${kind}$), allocatable :: sys
       ! State vector
@@ -84,13 +86,15 @@ contains
       write(infomsg,'(A,ES8.2)') "order = 2.0 +- ", order_tol
       call get_err_str(msg, "max err: ", err)
       call check(error, err < order_tol)
-      call check_test(error, 'test_linearization_consistency_${type[0]}$${kind}$', info=infomsg, context=msg)
+      call check_test(error, this_test, info=infomsg, context=msg)
       return
     end subroutine test_linearization_consistency_${type[0]}$${kind}$
 
     subroutine test_fixedp_${type[0]}$${kind}$(error)
        ! Error type.
        type(error_type), allocatable, intent(out) :: error
+       ! internal
+       character(len=*), parameter :: this_test = "test_fixedp_${type[0]}$${kind}$"
        ! Roessler system
        type(roessler_${type[0]}$${kind}$), allocatable :: sys
        ! Initial guess
@@ -126,7 +130,7 @@ contains
        err = X%norm()
        call get_err_str(msg, "max err: ", err)
        call check(error, err < rtol_${kind}$)
-       call check_test(error, 'test_fixedp_${type[0]}$${kind}$', info=infomsg, context=msg)
+       call check_test(error, this_test, info=infomsg, context=msg)
 
        X%x = zero_${type[0]}$${kind}$
        X%y = zero_${type[0]}$${kind}$
@@ -140,7 +144,7 @@ contains
        err = X%norm()
        call get_err_str(msg, "max err: ", err)
        call check(error, err < rtol_${kind}$)
-       call check_test(error, 'test_fixedp_${type[0]}$${kind}$', info=infomsg, context=msg)
+       call check_test(error, this_test, info=infomsg, context=msg)
 
        return
     end subroutine test_fixedp_${type[0]}$${kind}$

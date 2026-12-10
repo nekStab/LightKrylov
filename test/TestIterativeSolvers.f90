@@ -64,6 +64,8 @@ contains
    subroutine test_ks_evp_rsp(error)
         ! Error type.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_ks_evp_rsp"
         ! Test linear operator.
         type(linop_rsp), allocatable :: A
         ! Eigenvectors.
@@ -104,7 +106,7 @@ contains
 
         ! Compute spectral decomposition.
         call eigs(A, X, eigvals, residuals, info, tolerance=atol_sp, write_intermediate = .false.)
-        call check_info(info, 'eigs', module=this_module_long, procedure='test_ks_evp_rsp')
+        call check_info(info, 'eigs', module=this_module_long, procedure=this_test)
 
         ! Analytical eigenvalues.
         true_eigvals = zero_csp; k = 1
@@ -118,7 +120,7 @@ contains
         err = maxval(abs(eigvals - true_eigvals(:nev)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_sp)
-        call check_test(error, 'test_ks_evp_rsp', info='eval correctness.', context=msg)
+        call check_test(error, this_test, info='eval correctness.', context=msg)
         !! check eigenvectors
         !allocate(AX(nev))
         !allocate(eigvec_residuals(test_size, nev))
@@ -138,6 +140,8 @@ contains
     subroutine test_evp_rsp(error)
         ! Error type.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_evp_rsp"
         ! Test linear operator.
         type(linop_rsp), allocatable :: A
         ! Eigenvectors.
@@ -177,7 +181,7 @@ contains
 
         ! Compute spectral decomposition.
         call eigs(A, X, eigvals, residuals, info, tolerance=atol_sp, write_intermediate = .false.)
-        call check_info(info, 'eigs', module=this_module_long, procedure='test_evp_rsp')
+        call check_info(info, 'eigs', module=this_module_long, procedure=this_test)
 
         ! Analytical eigenvalues.
         true_eigvals = zero_csp; k = 1
@@ -190,7 +194,7 @@ contains
         err = maxval(abs(eigvals - true_eigvals) / abs(true_eigvals))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_sp)
-        call check_test(error, 'test_evp_rsp', info='eval correctness', context=msg)
+        call check_test(error, this_test, info='eval correctness', context=msg)
 
         return
     end subroutine test_evp_rsp
@@ -198,6 +202,8 @@ contains
     subroutine test_sym_evp_rsp(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_sym_evp_rsp"
         ! Test matrix.
         type(spd_linop_rsp), allocatable :: A
         ! Eigenvectors.
@@ -241,7 +247,7 @@ contains
 
         ! Spectral decomposition.
         call eighs(A, X, evals, residuals, info, kdim=test_size, tolerance=atol_sp, write_intermediate = .false.)
-        call check_info(info, 'eighs', module=this_module_long, procedure='test_sym_evp_rsp')
+        call check_info(info, 'eighs', module=this_module_long, procedure=this_test)
 
         ! Analytical eigenvalues.
         true_evals = 0.0_sp
@@ -253,7 +259,7 @@ contains
         err = maxval(abs(true_evals - evals))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_sp)
-        call check_test(error, 'test_sym_evp_rsp', info='eval correctness', context=msg)
+        call check_test(error, this_test, info='eval correctness', context=msg)
 
         ! check eigenvectors
         allocate(AX(test_size))
@@ -265,7 +271,7 @@ contains
         err = maxval(abs(eigvec_residuals))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_sp)
-        call check_test(error, 'test_sym_evp_rsp', info='evec/eval correctness', eq='A @ V = diag(E) @ V', context=msg)
+        call check_test(error, this_test, info='evec/eval correctness', eq='A @ V = diag(E) @ V', context=msg)
 
         ! Compute Gram matrix associated to the Krylov basis.
         allocate(G(test_size, test_size), source=zero_rsp)
@@ -275,7 +281,7 @@ contains
         err = maxval(abs(G - eye(test_size, mold=1.0_sp)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_sp)
-        call check_test(error, 'test_sym_evp_rsp', info='Eigenvector orthonormality', eq='V.H @ V = I', context=msg)
+        call check_test(error, this_test, info='Eigenvector orthonormality', eq='V.H @ V = I', context=msg)
 
         return
     end subroutine test_sym_evp_rsp
@@ -294,6 +300,8 @@ contains
    subroutine test_ks_evp_rdp(error)
         ! Error type.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_ks_evp_rdp"
         ! Test linear operator.
         type(linop_rdp), allocatable :: A
         ! Eigenvectors.
@@ -334,7 +342,7 @@ contains
 
         ! Compute spectral decomposition.
         call eigs(A, X, eigvals, residuals, info, tolerance=atol_dp, write_intermediate = .false.)
-        call check_info(info, 'eigs', module=this_module_long, procedure='test_ks_evp_rdp')
+        call check_info(info, 'eigs', module=this_module_long, procedure=this_test)
 
         ! Analytical eigenvalues.
         true_eigvals = zero_cdp; k = 1
@@ -348,7 +356,7 @@ contains
         err = maxval(abs(eigvals - true_eigvals(:nev)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_dp)
-        call check_test(error, 'test_ks_evp_rdp', info='eval correctness.', context=msg)
+        call check_test(error, this_test, info='eval correctness.', context=msg)
         !! check eigenvectors
         !allocate(AX(nev))
         !allocate(eigvec_residuals(test_size, nev))
@@ -368,6 +376,8 @@ contains
     subroutine test_evp_rdp(error)
         ! Error type.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_evp_rdp"
         ! Test linear operator.
         type(linop_rdp), allocatable :: A
         ! Eigenvectors.
@@ -407,7 +417,7 @@ contains
 
         ! Compute spectral decomposition.
         call eigs(A, X, eigvals, residuals, info, tolerance=atol_dp, write_intermediate = .false.)
-        call check_info(info, 'eigs', module=this_module_long, procedure='test_evp_rdp')
+        call check_info(info, 'eigs', module=this_module_long, procedure=this_test)
 
         ! Analytical eigenvalues.
         true_eigvals = zero_cdp; k = 1
@@ -420,7 +430,7 @@ contains
         err = maxval(abs(eigvals - true_eigvals) / abs(true_eigvals))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_dp)
-        call check_test(error, 'test_evp_rdp', info='eval correctness', context=msg)
+        call check_test(error, this_test, info='eval correctness', context=msg)
 
         return
     end subroutine test_evp_rdp
@@ -428,6 +438,8 @@ contains
     subroutine test_sym_evp_rdp(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_sym_evp_rdp"
         ! Test matrix.
         type(spd_linop_rdp), allocatable :: A
         ! Eigenvectors.
@@ -471,7 +483,7 @@ contains
 
         ! Spectral decomposition.
         call eighs(A, X, evals, residuals, info, kdim=test_size, tolerance=atol_dp, write_intermediate = .false.)
-        call check_info(info, 'eighs', module=this_module_long, procedure='test_sym_evp_rdp')
+        call check_info(info, 'eighs', module=this_module_long, procedure=this_test)
 
         ! Analytical eigenvalues.
         true_evals = 0.0_dp
@@ -483,7 +495,7 @@ contains
         err = maxval(abs(true_evals - evals))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_dp)
-        call check_test(error, 'test_sym_evp_rdp', info='eval correctness', context=msg)
+        call check_test(error, this_test, info='eval correctness', context=msg)
 
         ! check eigenvectors
         allocate(AX(test_size))
@@ -495,7 +507,7 @@ contains
         err = maxval(abs(eigvec_residuals))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_dp)
-        call check_test(error, 'test_sym_evp_rdp', info='evec/eval correctness', eq='A @ V = diag(E) @ V', context=msg)
+        call check_test(error, this_test, info='evec/eval correctness', eq='A @ V = diag(E) @ V', context=msg)
 
         ! Compute Gram matrix associated to the Krylov basis.
         allocate(G(test_size, test_size), source=zero_rdp)
@@ -505,7 +517,7 @@ contains
         err = maxval(abs(G - eye(test_size, mold=1.0_dp)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_dp)
-        call check_test(error, 'test_sym_evp_rdp', info='Eigenvector orthonormality', eq='V.H @ V = I', context=msg)
+        call check_test(error, this_test, info='Eigenvector orthonormality', eq='V.H @ V = I', context=msg)
 
         return
     end subroutine test_sym_evp_rdp
@@ -524,6 +536,8 @@ contains
    subroutine test_ks_evp_csp(error)
         ! Error type.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_ks_evp_csp"
         ! Test linear operator.
         type(linop_csp), allocatable :: A
         ! Eigenvectors.
@@ -550,6 +564,8 @@ contains
     subroutine test_evp_csp(error)
         ! Error type.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_evp_csp"
         ! Test linear operator.
         type(linop_csp), allocatable :: A
         ! Eigenvectors.
@@ -589,7 +605,7 @@ contains
 
         ! Compute spectral decomposition.
         call eigs(A, X, eigvals, residuals, info, tolerance=atol_sp, write_intermediate = .false.)
-        call check_info(info, 'eigs', module=this_module_long, procedure='test_evp_csp')
+        call check_info(info, 'eigs', module=this_module_long, procedure=this_test)
 
         ! Analytical eigenvalues.
         true_eigvals = zero_csp; k = 1
@@ -600,7 +616,7 @@ contains
         err = maxval(abs(eigvals - true_eigvals) / abs(true_eigvals))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_sp)
-        call check_test(error, 'test_evp_csp', info='eval correctness', context=msg)
+        call check_test(error, this_test, info='eval correctness', context=msg)
 
         allocate(eigvec_residuals(test_size, test_size)); eigvec_residuals = zero_csp
         allocate(AX(test_size)) ; call zero_basis(AX)
@@ -611,7 +627,7 @@ contains
         err = maxval(abs(eigvec_residuals))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_sp)
-        call check_test(error, 'test_evp_csp', &
+        call check_test(error, this_test, &
                         & info='evec/eval correctness', eq='A @ V = diag(E) @ V', context=msg)
         return
     end subroutine test_evp_csp
@@ -619,6 +635,8 @@ contains
     subroutine test_hermitian_evp_csp(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_hermitian_evp_csp"
         ! Test matrix.
         type(hermitian_linop_csp), allocatable :: A
         ! Eigenvectors.
@@ -662,7 +680,7 @@ contains
 
         ! Spectral decomposition.
         call eighs(A, X, evals, residuals, info, kdim=test_size, tolerance=atol_sp, write_intermediate = .false.)
-        call check_info(info, 'eighs', module=this_module_long, procedure='test_hermitian_evp_csp')
+        call check_info(info, 'eighs', module=this_module_long, procedure=this_test)
 
         ! Analytical eigenvalues.
         true_evals = 0.0_sp
@@ -674,7 +692,7 @@ contains
         err = maxval(abs(true_evals - evals))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_sp)
-        call check_test(error, 'test_hermitian_evp_csp', info='eval correctness', context=msg)
+        call check_test(error, this_test, info='eval correctness', context=msg)
 
         ! check eigenvectors
         allocate(AX(test_size))
@@ -686,7 +704,7 @@ contains
         err = maxval(abs(eigvec_residuals))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_sp)
-        call check_test(error, 'test_hermitian_evp_csp', info='evec/eval correctness', eq='A @ V = diag(E) @ V', context=msg)
+        call check_test(error, this_test, info='evec/eval correctness', eq='A @ V = diag(E) @ V', context=msg)
 
         ! Compute Gram matrix associated to the Krylov basis.
         allocate(G(test_size, test_size), source=zero_csp)
@@ -696,7 +714,7 @@ contains
         err = maxval(abs(G - eye(test_size, mold=1.0_sp)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_sp)
-        call check_test(error, 'test_hermitian_evp_csp', info='Eigenvector orthonormality', eq='V.H @ V = I', context=msg)
+        call check_test(error, this_test, info='Eigenvector orthonormality', eq='V.H @ V = I', context=msg)
 
         return
     end subroutine test_hermitian_evp_csp
@@ -715,6 +733,8 @@ contains
    subroutine test_ks_evp_cdp(error)
         ! Error type.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_ks_evp_cdp"
         ! Test linear operator.
         type(linop_cdp), allocatable :: A
         ! Eigenvectors.
@@ -741,6 +761,8 @@ contains
     subroutine test_evp_cdp(error)
         ! Error type.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_evp_cdp"
         ! Test linear operator.
         type(linop_cdp), allocatable :: A
         ! Eigenvectors.
@@ -780,7 +802,7 @@ contains
 
         ! Compute spectral decomposition.
         call eigs(A, X, eigvals, residuals, info, tolerance=atol_dp, write_intermediate = .false.)
-        call check_info(info, 'eigs', module=this_module_long, procedure='test_evp_cdp')
+        call check_info(info, 'eigs', module=this_module_long, procedure=this_test)
 
         ! Analytical eigenvalues.
         true_eigvals = zero_cdp; k = 1
@@ -791,7 +813,7 @@ contains
         err = maxval(abs(eigvals - true_eigvals) / abs(true_eigvals))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_dp)
-        call check_test(error, 'test_evp_cdp', info='eval correctness', context=msg)
+        call check_test(error, this_test, info='eval correctness', context=msg)
 
         allocate(eigvec_residuals(test_size, test_size)); eigvec_residuals = zero_cdp
         allocate(AX(test_size)) ; call zero_basis(AX)
@@ -802,7 +824,7 @@ contains
         err = maxval(abs(eigvec_residuals))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_dp)
-        call check_test(error, 'test_evp_cdp', &
+        call check_test(error, this_test, &
                         & info='evec/eval correctness', eq='A @ V = diag(E) @ V', context=msg)
         return
     end subroutine test_evp_cdp
@@ -810,6 +832,8 @@ contains
     subroutine test_hermitian_evp_cdp(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_hermitian_evp_cdp"
         ! Test matrix.
         type(hermitian_linop_cdp), allocatable :: A
         ! Eigenvectors.
@@ -853,7 +877,7 @@ contains
 
         ! Spectral decomposition.
         call eighs(A, X, evals, residuals, info, kdim=test_size, tolerance=atol_dp, write_intermediate = .false.)
-        call check_info(info, 'eighs', module=this_module_long, procedure='test_hermitian_evp_cdp')
+        call check_info(info, 'eighs', module=this_module_long, procedure=this_test)
 
         ! Analytical eigenvalues.
         true_evals = 0.0_dp
@@ -865,7 +889,7 @@ contains
         err = maxval(abs(true_evals - evals))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_dp)
-        call check_test(error, 'test_hermitian_evp_cdp', info='eval correctness', context=msg)
+        call check_test(error, this_test, info='eval correctness', context=msg)
 
         ! check eigenvectors
         allocate(AX(test_size))
@@ -877,7 +901,7 @@ contains
         err = maxval(abs(eigvec_residuals))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_dp)
-        call check_test(error, 'test_hermitian_evp_cdp', info='evec/eval correctness', eq='A @ V = diag(E) @ V', context=msg)
+        call check_test(error, this_test, info='evec/eval correctness', eq='A @ V = diag(E) @ V', context=msg)
 
         ! Compute Gram matrix associated to the Krylov basis.
         allocate(G(test_size, test_size), source=zero_cdp)
@@ -887,7 +911,7 @@ contains
         err = maxval(abs(G - eye(test_size, mold=1.0_dp)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_dp)
-        call check_test(error, 'test_hermitian_evp_cdp', info='Eigenvector orthonormality', eq='V.H @ V = I', context=msg)
+        call check_test(error, this_test, info='Eigenvector orthonormality', eq='V.H @ V = I', context=msg)
 
         return
     end subroutine test_hermitian_evp_cdp
@@ -910,6 +934,8 @@ contains
     subroutine test_svd_rsp(error)
         ! Error type.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_svd_rsp"
         ! Test linear operator.
         type(linop_rsp), allocatable :: A
         ! Singular vectors.
@@ -948,7 +974,7 @@ contains
 
         ! Compute spectral decomposition.
         call svds(A, U, S, V, residuals, info, tolerance=atol_sp, write_intermediate = .false.)
-        call check_info(info, 'svds', module=this_module_long, procedure='test_svd_rsp')
+        call check_info(info, 'svds', module=this_module_long, procedure=this_test)
 
         ! Check correctness of full factorization.
         allocate(Udata(test_size, test_size)) ; call get_data(Udata, U)
@@ -956,7 +982,7 @@ contains
         err = maxval(abs(A%data - matmul(Udata, matmul(diag(s), hermitian(Vdata)))))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_sp)
-        call check_test(error, 'test_svd_rsp', info='Factorization', eq='A = U @ S @ V.H', context=msg)
+        call check_test(error, this_test, info='Factorization', eq='A = U @ S @ V.H', context=msg)
 
         ! Check against analytical singular values.
         do i = 1, test_size
@@ -965,7 +991,7 @@ contains
         err = maxval(abs(S - true_svdvals))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_sp)
-        call check_test(error, 'test_svd_rsp', 'Singular values', context=msg)
+        call check_test(error, this_test, 'Singular values', context=msg)
 
         ! Compute Gram matrix associated to the Krylov basis of the left singular vectors.
         allocate(G(test_size, test_size), source=zero_rsp)
@@ -975,7 +1001,7 @@ contains
         err = maxval(abs(G - eye(test_size, mold=1.0_sp)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_sp)
-        call check_test(error, 'test_svd_rsp', info='svec orthonormality (left)', eq='U.H @ U = I', context=msg)
+        call check_test(error, this_test, info='svec orthonormality (left)', eq='U.H @ U = I', context=msg)
 
         ! Compute Gram matrix associated to the Krylov basis of the right singular vectors.
         G = Gram(V(1:test_size))
@@ -984,7 +1010,7 @@ contains
         err = maxval(abs(G - eye(test_size, mold=1.0_sp)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_sp)
-        call check_test(error, 'test_svd_rsp', info='svec orthonormality (right)', eq='V.H @ V = I', context=msg)
+        call check_test(error, this_test, info='svec orthonormality (right)', eq='V.H @ V = I', context=msg)
 
         return
     end subroutine test_svd_rsp
@@ -1001,6 +1027,8 @@ contains
     subroutine test_svd_rdp(error)
         ! Error type.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_svd_rdp"
         ! Test linear operator.
         type(linop_rdp), allocatable :: A
         ! Singular vectors.
@@ -1039,7 +1067,7 @@ contains
 
         ! Compute spectral decomposition.
         call svds(A, U, S, V, residuals, info, tolerance=atol_dp, write_intermediate = .false.)
-        call check_info(info, 'svds', module=this_module_long, procedure='test_svd_rdp')
+        call check_info(info, 'svds', module=this_module_long, procedure=this_test)
 
         ! Check correctness of full factorization.
         allocate(Udata(test_size, test_size)) ; call get_data(Udata, U)
@@ -1047,7 +1075,7 @@ contains
         err = maxval(abs(A%data - matmul(Udata, matmul(diag(s), hermitian(Vdata)))))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_dp)
-        call check_test(error, 'test_svd_rdp', info='Factorization', eq='A = U @ S @ V.H', context=msg)
+        call check_test(error, this_test, info='Factorization', eq='A = U @ S @ V.H', context=msg)
 
         ! Check against analytical singular values.
         do i = 1, test_size
@@ -1056,7 +1084,7 @@ contains
         err = maxval(abs(S - true_svdvals))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_dp)
-        call check_test(error, 'test_svd_rdp', 'Singular values', context=msg)
+        call check_test(error, this_test, 'Singular values', context=msg)
 
         ! Compute Gram matrix associated to the Krylov basis of the left singular vectors.
         allocate(G(test_size, test_size), source=zero_rdp)
@@ -1066,7 +1094,7 @@ contains
         err = maxval(abs(G - eye(test_size, mold=1.0_dp)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_dp)
-        call check_test(error, 'test_svd_rdp', info='svec orthonormality (left)', eq='U.H @ U = I', context=msg)
+        call check_test(error, this_test, info='svec orthonormality (left)', eq='U.H @ U = I', context=msg)
 
         ! Compute Gram matrix associated to the Krylov basis of the right singular vectors.
         G = Gram(V(1:test_size))
@@ -1075,7 +1103,7 @@ contains
         err = maxval(abs(G - eye(test_size, mold=1.0_dp)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_dp)
-        call check_test(error, 'test_svd_rdp', info='svec orthonormality (right)', eq='V.H @ V = I', context=msg)
+        call check_test(error, this_test, info='svec orthonormality (right)', eq='V.H @ V = I', context=msg)
 
         return
     end subroutine test_svd_rdp
@@ -1092,6 +1120,8 @@ contains
     subroutine test_svd_csp(error)
         ! Error type.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_svd_csp"
         ! Test linear operator.
         type(linop_csp), allocatable :: A
         ! Singular vectors.
@@ -1131,7 +1161,7 @@ contains
 
         ! Compute spectral decomposition.
         call svds(A, U, S, V, residuals, info, tolerance=atol_sp, write_intermediate = .false.)
-        call check_info(info, 'svds', module=this_module_long, procedure='test_svd_csp')
+        call check_info(info, 'svds', module=this_module_long, procedure=this_test)
 
         ! Check correctness of full factorization.
         allocate(Udata(test_size, test_size)) ; call get_data(Udata, U)
@@ -1139,7 +1169,7 @@ contains
         err = maxval(abs(A%data - matmul(Udata, matmul(diag(s), hermitian(Vdata)))))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_sp)
-        call check_test(error, 'test_svd_csp', info='Factorization', eq='A = U @ S @ V.H', context=msg)
+        call check_test(error, this_test, info='Factorization', eq='A = U @ S @ V.H', context=msg)
 
         ! Check against analytical singular values.
         do i = 1, test_size
@@ -1148,7 +1178,7 @@ contains
         err = maxval(abs(S - true_svdvals))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_sp)
-        call check_test(error, 'test_svd_csp', 'Singular values', context=msg)
+        call check_test(error, this_test, 'Singular values', context=msg)
 
         ! Compute Gram matrix associated to the Krylov basis of the left singular vectors.
         allocate(G(test_size, test_size), source=zero_csp)
@@ -1158,7 +1188,7 @@ contains
         err = maxval(abs(G - eye(test_size, mold=1.0_sp)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_sp)
-        call check_test(error, 'test_svd_csp', info='svec orthonormality (left)', eq='U.H @ U = I', context=msg)
+        call check_test(error, this_test, info='svec orthonormality (left)', eq='U.H @ U = I', context=msg)
 
         ! Compute Gram matrix associated to the Krylov basis of the right singular vectors.
         G = Gram(V(1:test_size))
@@ -1167,7 +1197,7 @@ contains
         err = maxval(abs(G - eye(test_size, mold=1.0_sp)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_sp)
-        call check_test(error, 'test_svd_csp', info='svec orthonormality (right)', eq='V.H @ V = I', context=msg)
+        call check_test(error, this_test, info='svec orthonormality (right)', eq='V.H @ V = I', context=msg)
 
         return
     end subroutine test_svd_csp
@@ -1184,6 +1214,8 @@ contains
     subroutine test_svd_cdp(error)
         ! Error type.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_svd_cdp"
         ! Test linear operator.
         type(linop_cdp), allocatable :: A
         ! Singular vectors.
@@ -1223,7 +1255,7 @@ contains
 
         ! Compute spectral decomposition.
         call svds(A, U, S, V, residuals, info, tolerance=atol_dp, write_intermediate = .false.)
-        call check_info(info, 'svds', module=this_module_long, procedure='test_svd_cdp')
+        call check_info(info, 'svds', module=this_module_long, procedure=this_test)
 
         ! Check correctness of full factorization.
         allocate(Udata(test_size, test_size)) ; call get_data(Udata, U)
@@ -1231,7 +1263,7 @@ contains
         err = maxval(abs(A%data - matmul(Udata, matmul(diag(s), hermitian(Vdata)))))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_dp)
-        call check_test(error, 'test_svd_cdp', info='Factorization', eq='A = U @ S @ V.H', context=msg)
+        call check_test(error, this_test, info='Factorization', eq='A = U @ S @ V.H', context=msg)
 
         ! Check against analytical singular values.
         do i = 1, test_size
@@ -1240,7 +1272,7 @@ contains
         err = maxval(abs(S - true_svdvals))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_dp)
-        call check_test(error, 'test_svd_cdp', 'Singular values', context=msg)
+        call check_test(error, this_test, 'Singular values', context=msg)
 
         ! Compute Gram matrix associated to the Krylov basis of the left singular vectors.
         allocate(G(test_size, test_size), source=zero_cdp)
@@ -1250,7 +1282,7 @@ contains
         err = maxval(abs(G - eye(test_size, mold=1.0_dp)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_dp)
-        call check_test(error, 'test_svd_cdp', info='svec orthonormality (left)', eq='U.H @ U = I', context=msg)
+        call check_test(error, this_test, info='svec orthonormality (left)', eq='U.H @ U = I', context=msg)
 
         ! Compute Gram matrix associated to the Krylov basis of the right singular vectors.
         G = Gram(V(1:test_size))
@@ -1259,7 +1291,7 @@ contains
         err = maxval(abs(G - eye(test_size, mold=1.0_dp)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_dp)
-        call check_test(error, 'test_svd_cdp', info='svec orthonormality (right)', eq='V.H @ V = I', context=msg)
+        call check_test(error, this_test, info='svec orthonormality (right)', eq='V.H @ V = I', context=msg)
 
         return
     end subroutine test_svd_cdp
@@ -1281,6 +1313,8 @@ contains
     subroutine test_gmres_rsp(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_gmres_rsp"
         ! Linear problem.
         real(sp) :: A(n, n), b(n), x(n)
         ! GMRES options.
@@ -1299,13 +1333,13 @@ contains
         ! GMRES solver.
         opts = gmres_sp_opts(kdim=test_size, if_print_metadata=.true.)
         call gmres(A, b, x, info, rtol=rtol_sp, atol=atol_sp, options=opts, meta=meta)
-        call check_info(info, 'gmres', module=this_module_long, procedure='test_gmres_rsp')
+        call check_info(info, 'gmres', module=this_module_long, procedure=this_test)
 
         ! Check convergence.
         err = norm(matmul(A, x) - b, 2)
         call get_err_str(msg, "max err: ", err)
         call check(error, err < norm(b, 2) * rtol_sp)
-        call check_test(error, 'test_gmres_rsp', eq='A @ x = b', context=msg)
+        call check_test(error, this_test, eq='A @ x = b', context=msg)
 
         return
     end subroutine test_gmres_rsp
@@ -1366,6 +1400,8 @@ contains
     subroutine test_gmres_rdp(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_gmres_rdp"
         ! Linear problem.
         real(dp) :: A(n, n), b(n), x(n)
         ! GMRES options.
@@ -1384,13 +1420,13 @@ contains
         ! GMRES solver.
         opts = gmres_dp_opts(kdim=test_size, if_print_metadata=.true.)
         call gmres(A, b, x, info, rtol=rtol_dp, atol=atol_dp, options=opts, meta=meta)
-        call check_info(info, 'gmres', module=this_module_long, procedure='test_gmres_rdp')
+        call check_info(info, 'gmres', module=this_module_long, procedure=this_test)
 
         ! Check convergence.
         err = norm(matmul(A, x) - b, 2)
         call get_err_str(msg, "max err: ", err)
         call check(error, err < norm(b, 2) * rtol_dp)
-        call check_test(error, 'test_gmres_rdp', eq='A @ x = b', context=msg)
+        call check_test(error, this_test, eq='A @ x = b', context=msg)
 
         return
     end subroutine test_gmres_rdp
@@ -1451,6 +1487,8 @@ contains
     subroutine test_gmres_csp(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_gmres_csp"
         ! Linear problem.
         complex(sp) :: A(n, n), b(n), x(n)
         ! GMRES options.
@@ -1473,13 +1511,13 @@ contains
         ! GMRES solver.
         opts = gmres_sp_opts(kdim=test_size, if_print_metadata=.true.)
         call gmres(A, b, x, info, rtol=rtol_sp, atol=atol_sp, options=opts, meta=meta)
-        call check_info(info, 'gmres', module=this_module_long, procedure='test_gmres_csp')
+        call check_info(info, 'gmres', module=this_module_long, procedure=this_test)
 
         ! Check convergence.
         err = norm(matmul(A, x) - b, 2)
         call get_err_str(msg, "max err: ", err)
         call check(error, err < norm(b, 2) * rtol_sp)
-        call check_test(error, 'test_gmres_csp', eq='A @ x = b', context=msg)
+        call check_test(error, this_test, eq='A @ x = b', context=msg)
 
         return
     end subroutine test_gmres_csp
@@ -1540,6 +1578,8 @@ contains
     subroutine test_gmres_cdp(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_gmres_cdp"
         ! Linear problem.
         complex(dp) :: A(n, n), b(n), x(n)
         ! GMRES options.
@@ -1562,13 +1602,13 @@ contains
         ! GMRES solver.
         opts = gmres_dp_opts(kdim=test_size, if_print_metadata=.true.)
         call gmres(A, b, x, info, rtol=rtol_dp, atol=atol_dp, options=opts, meta=meta)
-        call check_info(info, 'gmres', module=this_module_long, procedure='test_gmres_cdp')
+        call check_info(info, 'gmres', module=this_module_long, procedure=this_test)
 
         ! Check convergence.
         err = norm(matmul(A, x) - b, 2)
         call get_err_str(msg, "max err: ", err)
         call check(error, err < norm(b, 2) * rtol_dp)
-        call check_test(error, 'test_gmres_cdp', eq='A @ x = b', context=msg)
+        call check_test(error, this_test, eq='A @ x = b', context=msg)
 
         return
     end subroutine test_gmres_cdp
@@ -1633,6 +1673,8 @@ contains
     subroutine test_fgmres_rsp(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_fgmres_rsp"
         ! Linear problem.
         real(sp) :: A(n, n), b(n), x(n)
         ! FGMRES options.
@@ -1651,13 +1693,13 @@ contains
         ! FGMRES solver.
         opts = fgmres_sp_opts(kdim=test_size, if_print_metadata=.true.)
         call fgmres(A, b, x, info, rtol=rtol_sp, atol=atol_sp, options=opts, meta=meta)
-        call check_info(info, 'fgmres', module=this_module_long, procedure='test_fgmres_rsp')
+        call check_info(info, 'fgmres', module=this_module_long, procedure=this_test)
 
         ! Check convergence.
         err = norm(matmul(A, x) - b, 2)
         call get_err_str(msg, "max err: ", err)
         call check(error, err < norm(b, 2) * rtol_sp)
-        call check_test(error, 'test_fgmres_rsp', eq='A @ x = b', context=msg)
+        call check_test(error, this_test, eq='A @ x = b', context=msg)
 
         return
     end subroutine test_fgmres_rsp
@@ -1673,6 +1715,8 @@ contains
     subroutine test_fgmres_rdp(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_fgmres_rdp"
         ! Linear problem.
         real(dp) :: A(n, n), b(n), x(n)
         ! FGMRES options.
@@ -1691,13 +1735,13 @@ contains
         ! FGMRES solver.
         opts = fgmres_dp_opts(kdim=test_size, if_print_metadata=.true.)
         call fgmres(A, b, x, info, rtol=rtol_dp, atol=atol_dp, options=opts, meta=meta)
-        call check_info(info, 'fgmres', module=this_module_long, procedure='test_fgmres_rdp')
+        call check_info(info, 'fgmres', module=this_module_long, procedure=this_test)
 
         ! Check convergence.
         err = norm(matmul(A, x) - b, 2)
         call get_err_str(msg, "max err: ", err)
         call check(error, err < norm(b, 2) * rtol_dp)
-        call check_test(error, 'test_fgmres_rdp', eq='A @ x = b', context=msg)
+        call check_test(error, this_test, eq='A @ x = b', context=msg)
 
         return
     end subroutine test_fgmres_rdp
@@ -1713,6 +1757,8 @@ contains
     subroutine test_fgmres_csp(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_fgmres_csp"
         ! Linear problem.
         complex(sp) :: A(n, n), b(n), x(n)
         ! FGMRES options.
@@ -1735,13 +1781,13 @@ contains
         ! FGMRES solver.
         opts = fgmres_sp_opts(kdim=test_size, if_print_metadata=.true.)
         call fgmres(A, b, x, info, rtol=rtol_sp, atol=atol_sp, options=opts, meta=meta)
-        call check_info(info, 'fgmres', module=this_module_long, procedure='test_fgmres_csp')
+        call check_info(info, 'fgmres', module=this_module_long, procedure=this_test)
 
         ! Check convergence.
         err = norm(matmul(A, x) - b, 2)
         call get_err_str(msg, "max err: ", err)
         call check(error, err < norm(b, 2) * rtol_sp)
-        call check_test(error, 'test_fgmres_csp', eq='A @ x = b', context=msg)
+        call check_test(error, this_test, eq='A @ x = b', context=msg)
 
         return
     end subroutine test_fgmres_csp
@@ -1757,6 +1803,8 @@ contains
     subroutine test_fgmres_cdp(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_fgmres_cdp"
         ! Linear problem.
         complex(dp) :: A(n, n), b(n), x(n)
         ! FGMRES options.
@@ -1779,13 +1827,13 @@ contains
         ! FGMRES solver.
         opts = fgmres_dp_opts(kdim=test_size, if_print_metadata=.true.)
         call fgmres(A, b, x, info, rtol=rtol_dp, atol=atol_dp, options=opts, meta=meta)
-        call check_info(info, 'fgmres', module=this_module_long, procedure='test_fgmres_cdp')
+        call check_info(info, 'fgmres', module=this_module_long, procedure=this_test)
 
         ! Check convergence.
         err = norm(matmul(A, x) - b, 2)
         call get_err_str(msg, "max err: ", err)
         call check(error, err < norm(b, 2) * rtol_dp)
-        call check_test(error, 'test_fgmres_cdp', eq='A @ x = b', context=msg)
+        call check_test(error, this_test, eq='A @ x = b', context=msg)
 
         return
     end subroutine test_fgmres_cdp
@@ -1806,6 +1854,8 @@ contains
     subroutine test_cg_rsp(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_cg_rsp"
         ! Linear problem.
         type(spd_linop_rsp), allocatable :: A
         type(vector_rsp), allocatable :: b
@@ -1828,13 +1878,13 @@ contains
         ! CG solver.
         opts = cg_sp_opts(maxiter=2*test_size, if_print_metadata=.true.)
         call cg(A, b, x, info, rtol=rtol_sp, atol=atol_sp, options=opts, meta=meta)
-        call check_info(info, 'cg', module=this_module_long, procedure='test_cg_rsp')
+        call check_info(info, 'cg', module=this_module_long, procedure=this_test)
 
         ! Check convergence.
         err = norm2(abs(matmul(A%data, x%data) - b%data))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < b%norm() * rtol_sp)
-        call check_test(error, 'test_cg_rsp', eq='A @ x = b', context=msg)
+        call check_test(error, this_test, eq='A @ x = b', context=msg)
 
         return
     end subroutine test_cg_rsp
@@ -1850,6 +1900,8 @@ contains
     subroutine test_cg_rdp(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_cg_rdp"
         ! Linear problem.
         type(spd_linop_rdp), allocatable :: A
         type(vector_rdp), allocatable :: b
@@ -1872,13 +1924,13 @@ contains
         ! CG solver.
         opts = cg_dp_opts(maxiter=2*test_size, if_print_metadata=.true.)
         call cg(A, b, x, info, rtol=rtol_dp, atol=atol_dp, options=opts, meta=meta)
-        call check_info(info, 'cg', module=this_module_long, procedure='test_cg_rdp')
+        call check_info(info, 'cg', module=this_module_long, procedure=this_test)
 
         ! Check convergence.
         err = norm2(abs(matmul(A%data, x%data) - b%data))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < b%norm() * rtol_dp)
-        call check_test(error, 'test_cg_rdp', eq='A @ x = b', context=msg)
+        call check_test(error, this_test, eq='A @ x = b', context=msg)
 
         return
     end subroutine test_cg_rdp
@@ -1894,6 +1946,8 @@ contains
     subroutine test_cg_csp(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_cg_csp"
         ! Linear problem.
         type(hermitian_linop_csp), allocatable :: A
         type(vector_csp), allocatable :: b
@@ -1916,13 +1970,13 @@ contains
         ! CG solver.
         opts = cg_sp_opts(maxiter=2*test_size, if_print_metadata=.true.)
         call cg(A, b, x, info, rtol=rtol_sp, atol=atol_sp, options=opts, meta=meta)
-        call check_info(info, 'cg', module=this_module_long, procedure='test_cg_csp')
+        call check_info(info, 'cg', module=this_module_long, procedure=this_test)
 
         ! Check convergence.
         err = norm2(abs(matmul(A%data, x%data) - b%data))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < b%norm() * rtol_sp)
-        call check_test(error, 'test_cg_csp', eq='A @ x = b', context=msg)
+        call check_test(error, this_test, eq='A @ x = b', context=msg)
 
         return
     end subroutine test_cg_csp
@@ -1938,6 +1992,8 @@ contains
     subroutine test_cg_cdp(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_cg_cdp"
         ! Linear problem.
         type(hermitian_linop_cdp), allocatable :: A
         type(vector_cdp), allocatable :: b
@@ -1960,13 +2016,13 @@ contains
         ! CG solver.
         opts = cg_dp_opts(maxiter=2*test_size, if_print_metadata=.true.)
         call cg(A, b, x, info, rtol=rtol_dp, atol=atol_dp, options=opts, meta=meta)
-        call check_info(info, 'cg', module=this_module_long, procedure='test_cg_cdp')
+        call check_info(info, 'cg', module=this_module_long, procedure=this_test)
 
         ! Check convergence.
         err = norm2(abs(matmul(A%data, x%data) - b%data))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < b%norm() * rtol_dp)
-        call check_test(error, 'test_cg_cdp', eq='A @ x = b', context=msg)
+        call check_test(error, this_test, eq='A @ x = b', context=msg)
 
         return
     end subroutine test_cg_cdp

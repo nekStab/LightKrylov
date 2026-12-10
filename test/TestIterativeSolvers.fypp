@@ -58,6 +58,8 @@ contains
    subroutine test_ks_evp_${type[0]}$${kind}$(error)
         ! Error type.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_ks_evp_${type[0]}$${kind}$"
         ! Test linear operator.
         type(linop_${type[0]}$${kind}$), allocatable :: A
         ! Eigenvectors.
@@ -99,7 +101,7 @@ contains
 
         ! Compute spectral decomposition.
         call eigs(A, X, eigvals, residuals, info, tolerance=atol_${kind}$, write_intermediate = .false.)
-        call check_info(info, 'eigs', module=this_module_long, procedure='test_ks_evp_${type[0]}$${kind}$')
+        call check_info(info, 'eigs', module=this_module_long, procedure=this_test)
 
         ! Analytical eigenvalues.
         true_eigvals = zero_c${kind}$; k = 1
@@ -113,7 +115,7 @@ contains
         err = maxval(abs(eigvals - true_eigvals(:nev)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_ks_evp_${type[0]}$${kind}$', info='eval correctness.', context=msg)
+        call check_test(error, this_test, info='eval correctness.', context=msg)
         !! check eigenvectors
         !allocate(AX(nev))
         !allocate(eigvec_residuals(test_size, nev))
@@ -134,6 +136,8 @@ contains
     subroutine test_evp_${type[0]}$${kind}$(error)
         ! Error type.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_evp_${type[0]}$${kind}$"
         ! Test linear operator.
         type(linop_${type[0]}$${kind}$), allocatable :: A
         ! Eigenvectors.
@@ -186,7 +190,7 @@ contains
 
         ! Compute spectral decomposition.
         call eigs(A, X, eigvals, residuals, info, tolerance=atol_${kind}$, write_intermediate = .false.)
-        call check_info(info, 'eigs', module=this_module_long, procedure='test_evp_${type[0]}$${kind}$')
+        call check_info(info, 'eigs', module=this_module_long, procedure=this_test)
 
         ! Analytical eigenvalues.
         true_eigvals = zero_c${kind}$; k = 1
@@ -205,7 +209,7 @@ contains
         err = maxval(abs(eigvals - true_eigvals) / abs(true_eigvals))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_evp_${type[0]}$${kind}$', info='eval correctness', context=msg)
+        call check_test(error, this_test, info='eval correctness', context=msg)
 
         #:if type[0] == "c"
         allocate(eigvec_residuals(test_size, test_size)); eigvec_residuals = zero_c${kind}$
@@ -217,7 +221,7 @@ contains
         err = maxval(abs(eigvec_residuals))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_evp_${type[0]}$${kind}$', &
+        call check_test(error, this_test, &
                         & info='evec/eval correctness', eq='A @ V = diag(E) @ V', context=msg)
         #:endif
         return
@@ -227,6 +231,8 @@ contains
     subroutine test_sym_evp_${type[0]}$${kind}$(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_sym_evp_${type[0]}$${kind}$"
         ! Test matrix.
         type(spd_linop_${type[0]}$${kind}$), allocatable :: A
         ! Eigenvectors.
@@ -270,7 +276,7 @@ contains
 
         ! Spectral decomposition.
         call eighs(A, X, evals, residuals, info, kdim=test_size, tolerance=atol_${kind}$, write_intermediate = .false.)
-        call check_info(info, 'eighs', module=this_module_long, procedure='test_sym_evp_${type[0]}$${kind}$')
+        call check_info(info, 'eighs', module=this_module_long, procedure=this_test)
 
         ! Analytical eigenvalues.
         true_evals = 0.0_${kind}$
@@ -282,7 +288,7 @@ contains
         err = maxval(abs(true_evals - evals))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_sym_evp_${type[0]}$${kind}$', info='eval correctness', context=msg)
+        call check_test(error, this_test, info='eval correctness', context=msg)
 
         ! check eigenvectors
         allocate(AX(test_size))
@@ -294,7 +300,7 @@ contains
         err = maxval(abs(eigvec_residuals))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_sym_evp_${type[0]}$${kind}$', info='evec/eval correctness', eq='A @ V = diag(E) @ V', context=msg)
+        call check_test(error, this_test, info='evec/eval correctness', eq='A @ V = diag(E) @ V', context=msg)
 
         ! Compute Gram matrix associated to the Krylov basis.
         allocate(G(test_size, test_size), source=zero_${type[0]}$${kind}$)
@@ -304,7 +310,7 @@ contains
         err = maxval(abs(G - eye(test_size, mold=1.0_${kind}$)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_sym_evp_${type[0]}$${kind}$', info='Eigenvector orthonormality', eq='V.H @ V = I', context=msg)
+        call check_test(error, this_test, info='Eigenvector orthonormality', eq='V.H @ V = I', context=msg)
 
         return
     end subroutine test_sym_evp_${type[0]}$${kind}$
@@ -312,6 +318,8 @@ contains
     subroutine test_hermitian_evp_${type[0]}$${kind}$(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_hermitian_evp_${type[0]}$${kind}$"
         ! Test matrix.
         type(hermitian_linop_${type[0]}$${kind}$), allocatable :: A
         ! Eigenvectors.
@@ -355,7 +363,7 @@ contains
 
         ! Spectral decomposition.
         call eighs(A, X, evals, residuals, info, kdim=test_size, tolerance=atol_${kind}$, write_intermediate = .false.)
-        call check_info(info, 'eighs', module=this_module_long, procedure='test_hermitian_evp_${type[0]}$${kind}$')
+        call check_info(info, 'eighs', module=this_module_long, procedure=this_test)
 
         ! Analytical eigenvalues.
         true_evals = 0.0_${kind}$
@@ -367,7 +375,7 @@ contains
         err = maxval(abs(true_evals - evals))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_hermitian_evp_${type[0]}$${kind}$', info='eval correctness', context=msg)
+        call check_test(error, this_test, info='eval correctness', context=msg)
 
         ! check eigenvectors
         allocate(AX(test_size))
@@ -379,7 +387,7 @@ contains
         err = maxval(abs(eigvec_residuals))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_hermitian_evp_${type[0]}$${kind}$', info='evec/eval correctness', eq='A @ V = diag(E) @ V', context=msg)
+        call check_test(error, this_test, info='evec/eval correctness', eq='A @ V = diag(E) @ V', context=msg)
 
         ! Compute Gram matrix associated to the Krylov basis.
         allocate(G(test_size, test_size), source=zero_${type[0]}$${kind}$)
@@ -389,7 +397,7 @@ contains
         err = maxval(abs(G - eye(test_size, mold=1.0_${kind}$)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_hermitian_evp_${type[0]}$${kind}$', info='Eigenvector orthonormality', eq='V.H @ V = I', context=msg)
+        call check_test(error, this_test, info='Eigenvector orthonormality', eq='V.H @ V = I', context=msg)
 
         return
     end subroutine test_hermitian_evp_${type[0]}$${kind}$
@@ -415,6 +423,8 @@ contains
     subroutine test_svd_${type[0]}$${kind}$(error)
         ! Error type.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_svd_${type[0]}$${kind}$"
         ! Test linear operator.
         type(linop_${type[0]}$${kind}$), allocatable :: A
         ! Singular vectors.
@@ -466,7 +476,7 @@ contains
 
         ! Compute spectral decomposition.
         call svds(A, U, S, V, residuals, info, tolerance=atol_${kind}$, write_intermediate = .false.)
-        call check_info(info, 'svds', module=this_module_long, procedure='test_svd_${type[0]}$${kind}$')
+        call check_info(info, 'svds', module=this_module_long, procedure=this_test)
 
         ! Check correctness of full factorization.
         allocate(Udata(test_size, test_size)) ; call get_data(Udata, U)
@@ -474,7 +484,7 @@ contains
         err = maxval(abs(A%data - matmul(Udata, matmul(diag(s), hermitian(Vdata)))))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_svd_${type[0]}$${kind}$', info='Factorization', eq='A = U @ S @ V.H', context=msg)
+        call check_test(error, this_test, info='Factorization', eq='A = U @ S @ V.H', context=msg)
 
         ! Check against analytical singular values.
         do i = 1, test_size
@@ -487,7 +497,7 @@ contains
         err = maxval(abs(S - true_svdvals))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_svd_${type[0]}$${kind}$', 'Singular values', context=msg)
+        call check_test(error, this_test, 'Singular values', context=msg)
 
         ! Compute Gram matrix associated to the Krylov basis of the left singular vectors.
         allocate(G(test_size, test_size), source=zero_${type[0]}$${kind}$)
@@ -497,7 +507,7 @@ contains
         err = maxval(abs(G - eye(test_size, mold=1.0_${kind}$)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_svd_${type[0]}$${kind}$', info='svec orthonormality (left)', eq='U.H @ U = I', context=msg)
+        call check_test(error, this_test, info='svec orthonormality (left)', eq='U.H @ U = I', context=msg)
 
         ! Compute Gram matrix associated to the Krylov basis of the right singular vectors.
         G = Gram(V(1:test_size))
@@ -506,7 +516,7 @@ contains
         err = maxval(abs(G - eye(test_size, mold=1.0_${kind}$)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_svd_${type[0]}$${kind}$', info='svec orthonormality (right)', eq='V.H @ V = I', context=msg)
+        call check_test(error, this_test, info='svec orthonormality (right)', eq='V.H @ V = I', context=msg)
 
         return
     end subroutine test_svd_${type[0]}$${kind}$
@@ -530,6 +540,8 @@ contains
     subroutine test_gmres_${type[0]}$${kind}$(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_gmres_${type[0]}$${kind}$"
         ! Linear problem.
         ${type}$ :: A(n, n), b(n), x(n)
         ! GMRES options.
@@ -556,13 +568,13 @@ contains
         ! GMRES solver.
         opts = gmres_${kind}$_opts(kdim=test_size, if_print_metadata=.true.)
         call gmres(A, b, x, info, rtol=rtol_${kind}$, atol=atol_${kind}$, options=opts, meta=meta)
-        call check_info(info, 'gmres', module=this_module_long, procedure='test_gmres_${type[0]}$${kind}$')
+        call check_info(info, 'gmres', module=this_module_long, procedure=this_test)
 
         ! Check convergence.
         err = norm(matmul(A, x) - b, 2)
         call get_err_str(msg, "max err: ", err)
         call check(error, err < norm(b, 2) * rtol_${kind}$)
-        call check_test(error, 'test_gmres_${type[0]}$${kind}$', eq='A @ x = b', context=msg)
+        call check_test(error, this_test, eq='A @ x = b', context=msg)
 
         return
     end subroutine test_gmres_${type[0]}$${kind}$
@@ -629,6 +641,8 @@ contains
     subroutine test_fgmres_${type[0]}$${kind}$(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_fgmres_${type[0]}$${kind}$"
         ! Linear problem.
         ${type}$ :: A(n, n), b(n), x(n)
         ! FGMRES options.
@@ -655,13 +669,13 @@ contains
         ! FGMRES solver.
         opts = fgmres_${kind}$_opts(kdim=test_size, if_print_metadata=.true.)
         call fgmres(A, b, x, info, rtol=rtol_${kind}$, atol=atol_${kind}$, options=opts, meta=meta)
-        call check_info(info, 'fgmres', module=this_module_long, procedure='test_fgmres_${type[0]}$${kind}$')
+        call check_info(info, 'fgmres', module=this_module_long, procedure=this_test)
 
         ! Check convergence.
         err = norm(matmul(A, x) - b, 2)
         call get_err_str(msg, "max err: ", err)
         call check(error, err < norm(b, 2) * rtol_${kind}$)
-        call check_test(error, 'test_fgmres_${type[0]}$${kind}$', eq='A @ x = b', context=msg)
+        call check_test(error, this_test, eq='A @ x = b', context=msg)
 
         return
     end subroutine test_fgmres_${type[0]}$${kind}$
@@ -684,6 +698,8 @@ contains
     subroutine test_cg_${type[0]}$${kind}$(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_cg_${type[0]}$${kind}$"
         ! Linear problem.
         #:if type[0] == "r"
         type(spd_linop_${type[0]}$${kind}$), allocatable :: A
@@ -714,13 +730,13 @@ contains
         ! CG solver.
         opts = cg_${kind}$_opts(maxiter=2*test_size, if_print_metadata=.true.)
         call cg(A, b, x, info, rtol=rtol_${kind}$, atol=atol_${kind}$, options=opts, meta=meta)
-        call check_info(info, 'cg', module=this_module_long, procedure='test_cg_${type[0]}$${kind}$')
+        call check_info(info, 'cg', module=this_module_long, procedure=this_test)
 
         ! Check convergence.
         err = norm2(abs(matmul(A%data, x%data) - b%data))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < b%norm() * rtol_${kind}$)
-        call check_test(error, 'test_cg_${type[0]}$${kind}$', eq='A @ x = b', context=msg)
+        call check_test(error, this_test, eq='A @ x = b', context=msg)
 
         return
     end subroutine test_cg_${type[0]}$${kind}$
