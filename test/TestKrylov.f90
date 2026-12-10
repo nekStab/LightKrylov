@@ -14,7 +14,6 @@ module TestKrylov
     ! Test Utilities
     use LightKrylov_TestUtils
     use TestUtils
-    use stdlib_io_npy, only: save_npy
 
     implicit none (type, external)
 
@@ -3709,6 +3708,8 @@ contains
     subroutine test_lanczos_tridiag_factorization_rsp(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_lanczos_tridiag_factorization_rsp"
         ! Test matrix.
         type(spd_linop_rsp), allocatable :: A
         ! Krylov subspace.
@@ -3738,8 +3739,7 @@ contains
 
         ! Lanczos factorization.
         call lanczos(A, X, T, info, tol=atol_sp)
-        call check_info(info, 'lanczos', module=this_module_long, & 
-                        & procedure='test_lanczos_tridiag_factorization_rsp')
+        call check_info(info, 'lanczos', module=this_module_long, procedure=this_test)
 
         ! Check correctness.
         allocate(Xdata(test_size, kdim+1)) ; call get_data(Xdata, X)
@@ -3748,8 +3748,7 @@ contains
         err = maxval(abs(matmul(A%data, Xdata(:, :kdim)) - matmul(Xdata, T)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_sp)
-        call check_test(error, 'test_lanczos_tridiag_factorization_rsp', &
-                                 & info='Factorization', eq='A @ X = X_ @ T_', context=msg)
+        call check_test(error, this_test, info='Factorization', eq='A @ X = X_ @ T_', context=msg)
 
         ! Compute Gram matrix associated to the right Krylov basis.
         allocate(G(kdim, kdim), source=zero_rsp)
@@ -3759,8 +3758,7 @@ contains
         err = maxval(abs(G - eye(kdim, mold=1.0_sp)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_sp)
-        call check_test(error, 'test_lanczos_tridiag_factorization_rsp', &
-                                 & info='Orthornomality', eq='X.H @ X = I', context=msg)
+        call check_test(error, this_test, info='Orthornomality', eq='X.H @ X = I', context=msg)
 
         return
     end subroutine test_lanczos_tridiag_factorization_rsp
@@ -3779,6 +3777,8 @@ contains
     subroutine test_lanczos_tridiag_factorization_rdp(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_lanczos_tridiag_factorization_rdp"
         ! Test matrix.
         type(spd_linop_rdp), allocatable :: A
         ! Krylov subspace.
@@ -3808,8 +3808,7 @@ contains
 
         ! Lanczos factorization.
         call lanczos(A, X, T, info, tol=atol_dp)
-        call check_info(info, 'lanczos', module=this_module_long, & 
-                        & procedure='test_lanczos_tridiag_factorization_rdp')
+        call check_info(info, 'lanczos', module=this_module_long, procedure=this_test)
 
         ! Check correctness.
         allocate(Xdata(test_size, kdim+1)) ; call get_data(Xdata, X)
@@ -3818,8 +3817,7 @@ contains
         err = maxval(abs(matmul(A%data, Xdata(:, :kdim)) - matmul(Xdata, T)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_dp)
-        call check_test(error, 'test_lanczos_tridiag_factorization_rdp', &
-                                 & info='Factorization', eq='A @ X = X_ @ T_', context=msg)
+        call check_test(error, this_test, info='Factorization', eq='A @ X = X_ @ T_', context=msg)
 
         ! Compute Gram matrix associated to the right Krylov basis.
         allocate(G(kdim, kdim), source=zero_rdp)
@@ -3829,8 +3827,7 @@ contains
         err = maxval(abs(G - eye(kdim, mold=1.0_dp)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_dp)
-        call check_test(error, 'test_lanczos_tridiag_factorization_rdp', &
-                                 & info='Orthornomality', eq='X.H @ X = I', context=msg)
+        call check_test(error, this_test, info='Orthornomality', eq='X.H @ X = I', context=msg)
 
         return
     end subroutine test_lanczos_tridiag_factorization_rdp
@@ -3849,6 +3846,8 @@ contains
     subroutine test_lanczos_tridiag_factorization_csp(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_lanczos_tridiag_factorization_csp"
         ! Test matrix.
         type(hermitian_linop_csp), allocatable :: A
         ! Krylov subspace.
@@ -3878,8 +3877,7 @@ contains
 
         ! Lanczos factorization.
         call lanczos(A, X, T, info, tol=atol_sp)
-        call check_info(info, 'lanczos', module=this_module_long, & 
-                        & procedure='test_lanczos_tridiag_factorization_csp')
+        call check_info(info, 'lanczos', module=this_module_long, procedure=this_test)
 
         ! Check correctness.
         allocate(Xdata(test_size, kdim+1)) ; call get_data(Xdata, X)
@@ -3888,8 +3886,7 @@ contains
         err = maxval(abs(matmul(A%data, Xdata(:, :kdim)) - matmul(Xdata, T)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_sp)
-        call check_test(error, 'test_lanczos_tridiag_factorization_csp', &
-                                 & info='Factorization', eq='A @ X = X_ @ T_', context=msg)
+        call check_test(error, this_test, info='Factorization', eq='A @ X = X_ @ T_', context=msg)
 
         ! Compute Gram matrix associated to the right Krylov basis.
         allocate(G(kdim, kdim), source=zero_csp)
@@ -3899,8 +3896,7 @@ contains
         err = maxval(abs(G - eye(kdim, mold=1.0_sp)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_sp)
-        call check_test(error, 'test_lanczos_tridiag_factorization_csp', &
-                                 & info='Orthornomality', eq='X.H @ X = I', context=msg)
+        call check_test(error, this_test, info='Orthornomality', eq='X.H @ X = I', context=msg)
 
         return
     end subroutine test_lanczos_tridiag_factorization_csp
@@ -3919,6 +3915,8 @@ contains
     subroutine test_lanczos_tridiag_factorization_cdp(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_lanczos_tridiag_factorization_cdp"
         ! Test matrix.
         type(hermitian_linop_cdp), allocatable :: A
         ! Krylov subspace.
@@ -3948,8 +3946,7 @@ contains
 
         ! Lanczos factorization.
         call lanczos(A, X, T, info, tol=atol_dp)
-        call check_info(info, 'lanczos', module=this_module_long, & 
-                        & procedure='test_lanczos_tridiag_factorization_cdp')
+        call check_info(info, 'lanczos', module=this_module_long, procedure=this_test)
 
         ! Check correctness.
         allocate(Xdata(test_size, kdim+1)) ; call get_data(Xdata, X)
@@ -3958,8 +3955,7 @@ contains
         err = maxval(abs(matmul(A%data, Xdata(:, :kdim)) - matmul(Xdata, T)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_dp)
-        call check_test(error, 'test_lanczos_tridiag_factorization_cdp', &
-                                 & info='Factorization', eq='A @ X = X_ @ T_', context=msg)
+        call check_test(error, this_test, info='Factorization', eq='A @ X = X_ @ T_', context=msg)
 
         ! Compute Gram matrix associated to the right Krylov basis.
         allocate(G(kdim, kdim), source=zero_cdp)
@@ -3969,8 +3965,7 @@ contains
         err = maxval(abs(G - eye(kdim, mold=1.0_dp)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_dp)
-        call check_test(error, 'test_lanczos_tridiag_factorization_cdp', &
-                                 & info='Orthornomality', eq='X.H @ X = I', context=msg)
+        call check_test(error, this_test, info='Orthornomality', eq='X.H @ X = I', context=msg)
 
         return
     end subroutine test_lanczos_tridiag_factorization_cdp
@@ -3994,6 +3989,8 @@ contains
      subroutine test_ssy_tridiag_factorization_rsp(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_ssy_tridiag_factorization_rsp"
         ! Test matrix.
         type(linop_rsp), allocatable :: A
         ! Krylov subspace.
@@ -4029,20 +4026,18 @@ contains
 
         ! Orthogonality of the column-span basis.
         allocate(G(kdim, kdim), source=zero_rsp)
-        G = Gram(U(:kdim)) ; call save_npy("UG_matrix.npy", G)
+        G = Gram(U(:kdim))
         err = maxval(abs(G - eye(kdim, mold=1.0_sp)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_sp)
-        call check_test(error, 'test_ssy_tridiag_factorization_rsp', &
-                                 & info='Orthornomality', eq='U.H @ U = I', context=msg)
+        call check_test(error, this_test, info='Orthornomality', eq='U.H @ U = I', context=msg)
 
         ! Orthogonality of the row-span basis.
         G = Gram(V(:kdim))
         err = maxval(abs(G - eye(kdim, mold=1.0_sp)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_sp)
-        call check_test(error, 'test_ssy_tridiag_factorization_rsp', &
-                                 & info='Orthonormality', eq='V.H @ V = I', context=msg)
+        call check_test(error, this_test, info='Orthonormality', eq='V.H @ V = I', context=msg)
 
         ! Check correctness.
         allocate(Udata(test_size, kdim+1)) ; call get_data(Udata, U)
@@ -4052,14 +4047,12 @@ contains
         err = maxval(abs(matmul(A%data, Vdata(:, :kdim)) - matmul(Udata, T(:kdim+1, :kdim))))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_sp)
-        call check_test(error, 'test_ssy_tridiag_factorization_rsp', &
-                                 & info='Factorization', eq='A @ V = U_ @ T_', context=msg)
+        call check_test(error, this_test, info='Factorization', eq='A @ V = U_ @ T_', context=msg)
 
         err = maxval(abs(matmul(hermitian(A%data), Udata(:, :kdim)) - matmul(Vdata, hermitian(T(:kdim, :kdim+1)))))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_sp)
-        call check_test(error, 'test_ssy_tridiag_factorization_rsp', &
-                                 & info='Factorization', eq='A.H @ U = V_ @ T_.H', context=msg)
+        call check_test(error, this_test, info='Factorization', eq='A.H @ U = V_ @ T_.H', context=msg)
         return
     end subroutine test_ssy_tridiag_factorization_rsp
     subroutine collect_ssy_tridiag_rdp_testsuite(testsuite)
@@ -4076,6 +4069,8 @@ contains
      subroutine test_ssy_tridiag_factorization_rdp(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_ssy_tridiag_factorization_rdp"
         ! Test matrix.
         type(linop_rdp), allocatable :: A
         ! Krylov subspace.
@@ -4111,20 +4106,18 @@ contains
 
         ! Orthogonality of the column-span basis.
         allocate(G(kdim, kdim), source=zero_rdp)
-        G = Gram(U(:kdim)) ; call save_npy("UG_matrix.npy", G)
+        G = Gram(U(:kdim))
         err = maxval(abs(G - eye(kdim, mold=1.0_dp)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_dp)
-        call check_test(error, 'test_ssy_tridiag_factorization_rdp', &
-                                 & info='Orthornomality', eq='U.H @ U = I', context=msg)
+        call check_test(error, this_test, info='Orthornomality', eq='U.H @ U = I', context=msg)
 
         ! Orthogonality of the row-span basis.
         G = Gram(V(:kdim))
         err = maxval(abs(G - eye(kdim, mold=1.0_dp)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_dp)
-        call check_test(error, 'test_ssy_tridiag_factorization_rdp', &
-                                 & info='Orthonormality', eq='V.H @ V = I', context=msg)
+        call check_test(error, this_test, info='Orthonormality', eq='V.H @ V = I', context=msg)
 
         ! Check correctness.
         allocate(Udata(test_size, kdim+1)) ; call get_data(Udata, U)
@@ -4134,14 +4127,12 @@ contains
         err = maxval(abs(matmul(A%data, Vdata(:, :kdim)) - matmul(Udata, T(:kdim+1, :kdim))))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_dp)
-        call check_test(error, 'test_ssy_tridiag_factorization_rdp', &
-                                 & info='Factorization', eq='A @ V = U_ @ T_', context=msg)
+        call check_test(error, this_test, info='Factorization', eq='A @ V = U_ @ T_', context=msg)
 
         err = maxval(abs(matmul(hermitian(A%data), Udata(:, :kdim)) - matmul(Vdata, hermitian(T(:kdim, :kdim+1)))))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_dp)
-        call check_test(error, 'test_ssy_tridiag_factorization_rdp', &
-                                 & info='Factorization', eq='A.H @ U = V_ @ T_.H', context=msg)
+        call check_test(error, this_test, info='Factorization', eq='A.H @ U = V_ @ T_.H', context=msg)
         return
     end subroutine test_ssy_tridiag_factorization_rdp
     subroutine collect_ssy_tridiag_csp_testsuite(testsuite)
@@ -4158,6 +4149,8 @@ contains
      subroutine test_ssy_tridiag_factorization_csp(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_ssy_tridiag_factorization_csp"
         ! Test matrix.
         type(linop_csp), allocatable :: A
         ! Krylov subspace.
@@ -4193,20 +4186,18 @@ contains
 
         ! Orthogonality of the column-span basis.
         allocate(G(kdim, kdim), source=zero_csp)
-        G = Gram(U(:kdim)) ; call save_npy("UG_matrix.npy", G)
+        G = Gram(U(:kdim))
         err = maxval(abs(G - eye(kdim, mold=1.0_sp)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_sp)
-        call check_test(error, 'test_ssy_tridiag_factorization_csp', &
-                                 & info='Orthornomality', eq='U.H @ U = I', context=msg)
+        call check_test(error, this_test, info='Orthornomality', eq='U.H @ U = I', context=msg)
 
         ! Orthogonality of the row-span basis.
         G = Gram(V(:kdim))
         err = maxval(abs(G - eye(kdim, mold=1.0_sp)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_sp)
-        call check_test(error, 'test_ssy_tridiag_factorization_csp', &
-                                 & info='Orthonormality', eq='V.H @ V = I', context=msg)
+        call check_test(error, this_test, info='Orthonormality', eq='V.H @ V = I', context=msg)
 
         ! Check correctness.
         allocate(Udata(test_size, kdim+1)) ; call get_data(Udata, U)
@@ -4216,14 +4207,12 @@ contains
         err = maxval(abs(matmul(A%data, Vdata(:, :kdim)) - matmul(Udata, T(:kdim+1, :kdim))))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_sp)
-        call check_test(error, 'test_ssy_tridiag_factorization_csp', &
-                                 & info='Factorization', eq='A @ V = U_ @ T_', context=msg)
+        call check_test(error, this_test, info='Factorization', eq='A @ V = U_ @ T_', context=msg)
 
         err = maxval(abs(matmul(hermitian(A%data), Udata(:, :kdim)) - matmul(Vdata, hermitian(T(:kdim, :kdim+1)))))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_sp)
-        call check_test(error, 'test_ssy_tridiag_factorization_csp', &
-                                 & info='Factorization', eq='A.H @ U = V_ @ T_.H', context=msg)
+        call check_test(error, this_test, info='Factorization', eq='A.H @ U = V_ @ T_.H', context=msg)
         return
     end subroutine test_ssy_tridiag_factorization_csp
     subroutine collect_ssy_tridiag_cdp_testsuite(testsuite)
@@ -4240,6 +4229,8 @@ contains
      subroutine test_ssy_tridiag_factorization_cdp(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_ssy_tridiag_factorization_cdp"
         ! Test matrix.
         type(linop_cdp), allocatable :: A
         ! Krylov subspace.
@@ -4275,20 +4266,18 @@ contains
 
         ! Orthogonality of the column-span basis.
         allocate(G(kdim, kdim), source=zero_cdp)
-        G = Gram(U(:kdim)) ; call save_npy("UG_matrix.npy", G)
+        G = Gram(U(:kdim))
         err = maxval(abs(G - eye(kdim, mold=1.0_dp)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_dp)
-        call check_test(error, 'test_ssy_tridiag_factorization_cdp', &
-                                 & info='Orthornomality', eq='U.H @ U = I', context=msg)
+        call check_test(error, this_test, info='Orthornomality', eq='U.H @ U = I', context=msg)
 
         ! Orthogonality of the row-span basis.
         G = Gram(V(:kdim))
         err = maxval(abs(G - eye(kdim, mold=1.0_dp)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_dp)
-        call check_test(error, 'test_ssy_tridiag_factorization_cdp', &
-                                 & info='Orthonormality', eq='V.H @ V = I', context=msg)
+        call check_test(error, this_test, info='Orthonormality', eq='V.H @ V = I', context=msg)
 
         ! Check correctness.
         allocate(Udata(test_size, kdim+1)) ; call get_data(Udata, U)
@@ -4298,14 +4287,12 @@ contains
         err = maxval(abs(matmul(A%data, Vdata(:, :kdim)) - matmul(Udata, T(:kdim+1, :kdim))))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_dp)
-        call check_test(error, 'test_ssy_tridiag_factorization_cdp', &
-                                 & info='Factorization', eq='A @ V = U_ @ T_', context=msg)
+        call check_test(error, this_test, info='Factorization', eq='A @ V = U_ @ T_', context=msg)
 
         err = maxval(abs(matmul(hermitian(A%data), Udata(:, :kdim)) - matmul(Vdata, hermitian(T(:kdim, :kdim+1)))))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_dp)
-        call check_test(error, 'test_ssy_tridiag_factorization_cdp', &
-                                 & info='Factorization', eq='A.H @ U = V_ @ T_.H', context=msg)
+        call check_test(error, this_test, info='Factorization', eq='A.H @ U = V_ @ T_.H', context=msg)
         return
     end subroutine test_ssy_tridiag_factorization_cdp
 
@@ -4431,6 +4418,8 @@ contains
     subroutine test_biorthonormalize_bases_rank_deficient_rsp(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_biorthonormalize_bases_rank_deficient_rsp"
         ! Test vectors.
         integer, parameter :: kdim = test_size
         integer, parameter :: rank = test_size / 2
@@ -4456,8 +4445,7 @@ contains
         ! info should equal rank (number of non-negligible singular values).
         call check(error, info == rank)
         call get_err_str(msg, "retained rank: ", real(info, sp))
-        call check_test(error, 'test_biorthonormalize_bases_rank_deficient_rsp', &
-            & info='Rank detection', eq='nretain == rank', context=msg)
+        call check_test(error, this_test, info='Rank detection', eq='nretain == rank', context=msg)
 
         ! Check biorthonormality of the retained subspace.
         allocate(G(info, info), source=zero_rsp)
@@ -4465,8 +4453,7 @@ contains
         err = maxval(abs(G - eye(info, mold=1.0_sp)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_sp)
-        call check_test(error, 'test_biorthonormalize_bases_rank_deficient_rsp', &
-            & info='Retained subspace biorth.', eq='Y.H @ X = I', context=msg)
+        call check_test(error, this_test, info='Retained subspace biorth.', eq='Y.H @ X = I', context=msg)
         return
     end subroutine test_biorthonormalize_bases_rank_deficient_rsp
 
@@ -4588,6 +4575,8 @@ contains
     subroutine test_biorthonormalize_bases_rank_deficient_rdp(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_biorthonormalize_bases_rank_deficient_rdp"
         ! Test vectors.
         integer, parameter :: kdim = test_size
         integer, parameter :: rank = test_size / 2
@@ -4613,8 +4602,7 @@ contains
         ! info should equal rank (number of non-negligible singular values).
         call check(error, info == rank)
         call get_err_str(msg, "retained rank: ", real(info, dp))
-        call check_test(error, 'test_biorthonormalize_bases_rank_deficient_rdp', &
-            & info='Rank detection', eq='nretain == rank', context=msg)
+        call check_test(error, this_test, info='Rank detection', eq='nretain == rank', context=msg)
 
         ! Check biorthonormality of the retained subspace.
         allocate(G(info, info), source=zero_rdp)
@@ -4622,8 +4610,7 @@ contains
         err = maxval(abs(G - eye(info, mold=1.0_dp)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_dp)
-        call check_test(error, 'test_biorthonormalize_bases_rank_deficient_rdp', &
-            & info='Retained subspace biorth.', eq='Y.H @ X = I', context=msg)
+        call check_test(error, this_test, info='Retained subspace biorth.', eq='Y.H @ X = I', context=msg)
         return
     end subroutine test_biorthonormalize_bases_rank_deficient_rdp
 
@@ -4745,6 +4732,8 @@ contains
     subroutine test_biorthonormalize_bases_rank_deficient_csp(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_biorthonormalize_bases_rank_deficient_csp"
         ! Test vectors.
         integer, parameter :: kdim = test_size
         integer, parameter :: rank = test_size / 2
@@ -4770,8 +4759,7 @@ contains
         ! info should equal rank (number of non-negligible singular values).
         call check(error, info == rank)
         call get_err_str(msg, "retained rank: ", real(info, sp))
-        call check_test(error, 'test_biorthonormalize_bases_rank_deficient_csp', &
-            & info='Rank detection', eq='nretain == rank', context=msg)
+        call check_test(error, this_test, info='Rank detection', eq='nretain == rank', context=msg)
 
         ! Check biorthonormality of the retained subspace.
         allocate(G(info, info), source=zero_csp)
@@ -4779,8 +4767,7 @@ contains
         err = maxval(abs(G - eye(info, mold=1.0_sp)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_sp)
-        call check_test(error, 'test_biorthonormalize_bases_rank_deficient_csp', &
-            & info='Retained subspace biorth.', eq='Y.H @ X = I', context=msg)
+        call check_test(error, this_test, info='Retained subspace biorth.', eq='Y.H @ X = I', context=msg)
         return
     end subroutine test_biorthonormalize_bases_rank_deficient_csp
 
@@ -4902,6 +4889,8 @@ contains
     subroutine test_biorthonormalize_bases_rank_deficient_cdp(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_biorthonormalize_bases_rank_deficient_cdp"
         ! Test vectors.
         integer, parameter :: kdim = test_size
         integer, parameter :: rank = test_size / 2
@@ -4927,8 +4916,7 @@ contains
         ! info should equal rank (number of non-negligible singular values).
         call check(error, info == rank)
         call get_err_str(msg, "retained rank: ", real(info, dp))
-        call check_test(error, 'test_biorthonormalize_bases_rank_deficient_cdp', &
-            & info='Rank detection', eq='nretain == rank', context=msg)
+        call check_test(error, this_test, info='Rank detection', eq='nretain == rank', context=msg)
 
         ! Check biorthonormality of the retained subspace.
         allocate(G(info, info), source=zero_cdp)
@@ -4936,8 +4924,7 @@ contains
         err = maxval(abs(G - eye(info, mold=1.0_dp)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_dp)
-        call check_test(error, 'test_biorthonormalize_bases_rank_deficient_cdp', &
-            & info='Retained subspace biorth.', eq='Y.H @ X = I', context=msg)
+        call check_test(error, this_test, info='Retained subspace biorth.', eq='Y.H @ X = I', context=msg)
         return
     end subroutine test_biorthonormalize_bases_rank_deficient_cdp
 

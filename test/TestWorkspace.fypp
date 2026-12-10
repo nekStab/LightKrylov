@@ -231,13 +231,13 @@ contains
         x0 = vector_${type[0]}$${kind}$() ; call init_rand(x0)
 
         allocate(X(nev)) ; call zero_basis(X)
-        call eigs(A, X, eigvals_ref, residuals, info, x0=x0, tolerance=atol_${kind}$)
+        call eigs(A, X, eigvals_ref, residuals, info, x0=x0, tolerance=atol_${kind}$, write_intermediate = .false.)
         call check_info(info, 'eigs', module=this_module_long, procedure=this_test)
 
         allocate(work(eigs_work_size(nev)))
         do trial = 1, 2
             call zero_basis(X)
-            call eigs(A, X, eigvals, residuals, info, x0=x0, tolerance=atol_${kind}$, work=work)
+            call eigs(A, X, eigvals, residuals, info, x0=x0, tolerance=atol_${kind}$, write_intermediate = .false., work=work)
             call check_info(info, 'eigs', module=this_module_long, procedure=this_test)
             err = maxval(abs(eigvals - eigvals_ref))
             call get_err_str(msg, "max err: ", err)
@@ -282,13 +282,13 @@ contains
         x0 = vector_${type[0]}$${kind}$() ; call init_rand(x0)
 
         allocate(X(test_size)) ; call zero_basis(X)
-        call eighs(A, X, eigvals_ref, residuals, info, x0=x0, tolerance=atol_${kind}$)
+        call eighs(A, X, eigvals_ref, residuals, info, x0=x0, tolerance=atol_${kind}$, write_intermediate = .false.)
         call check_info(info, 'eighs', module=this_module_long, procedure=this_test)
 
         allocate(work(eighs_work_size(test_size)))
         do trial = 1, 2
             call zero_basis(X)
-            call eighs(A, X, eigvals, residuals, info, x0=x0, tolerance=atol_${kind}$, work=work)
+            call eighs(A, X, eigvals, residuals, info, x0=x0, tolerance=atol_${kind}$, write_intermediate = .false., work=work)
             call check_info(info, 'eighs', module=this_module_long, procedure=this_test)
             err = maxval(abs(eigvals - eigvals_ref))
             call get_err_str(msg, "max err: ", err)
@@ -323,13 +323,13 @@ contains
         u0 = vector_${type[0]}$${kind}$() ; call init_rand(u0)
 
         allocate(U(test_size), V(test_size)) ; call zero_basis(U) ; call zero_basis(V)
-        call svds(A, U, S_ref, V, residuals, info, u0=u0, tolerance=atol_${kind}$)
+        call svds(A, U, S_ref, V, residuals, info, u0=u0, tolerance=atol_${kind}$, write_intermediate = .false.)
         call check_info(info, 'svds', module=this_module_long, procedure=this_test)
 
         allocate(uwork(svds_work_size(test_size)), vwork(svds_work_size(test_size)))
         do trial = 1, 2
             call zero_basis(U) ; call zero_basis(V)
-            call svds(A, U, S, V, residuals, info, u0=u0, tolerance=atol_${kind}$, uwork=uwork, vwork=vwork)
+            call svds(A, U, S, V, residuals, info, u0=u0, tolerance=atol_${kind}$, write_intermediate = .false., uwork=uwork, vwork=vwork)
             call check_info(info, 'svds', module=this_module_long, procedure=this_test)
             err = maxval(abs(S - S_ref))
             call get_err_str(msg, "max err: ", err)

@@ -1,7 +1,6 @@
 module TestIterativeSolvers
     ! Fortran Standard library.
     use iso_fortran_env, only: output_unit
-    use stdlib_io_npy, only: save_npy
     use stdlib_math, only: is_close, all_close
     use stdlib_linalg, only: eye, diag, norm, hermitian
     use stdlib_stats, only : median
@@ -104,7 +103,7 @@ contains
         enddo
 
         ! Compute spectral decomposition.
-        call eigs(A, X, eigvals, residuals, info, tolerance=atol_sp)
+        call eigs(A, X, eigvals, residuals, info, tolerance=atol_sp, write_intermediate = .false.)
         call check_info(info, 'eigs', module=this_module_long, procedure='test_ks_evp_rsp')
 
         ! Analytical eigenvalues.
@@ -177,7 +176,7 @@ contains
         enddo
 
         ! Compute spectral decomposition.
-        call eigs(A, X, eigvals, residuals, info, tolerance=atol_sp)
+        call eigs(A, X, eigvals, residuals, info, tolerance=atol_sp, write_intermediate = .false.)
         call check_info(info, 'eigs', module=this_module_long, procedure='test_evp_rsp')
 
         ! Analytical eigenvalues.
@@ -241,7 +240,7 @@ contains
         allocate(X(test_size)) ; call zero_basis(X)
 
         ! Spectral decomposition.
-        call eighs(A, X, evals, residuals, info, kdim=test_size, tolerance=atol_sp)
+        call eighs(A, X, evals, residuals, info, kdim=test_size, tolerance=atol_sp, write_intermediate = .false.)
         call check_info(info, 'eighs', module=this_module_long, procedure='test_sym_evp_rsp')
 
         ! Analytical eigenvalues.
@@ -334,7 +333,7 @@ contains
         enddo
 
         ! Compute spectral decomposition.
-        call eigs(A, X, eigvals, residuals, info, tolerance=atol_dp)
+        call eigs(A, X, eigvals, residuals, info, tolerance=atol_dp, write_intermediate = .false.)
         call check_info(info, 'eigs', module=this_module_long, procedure='test_ks_evp_rdp')
 
         ! Analytical eigenvalues.
@@ -407,7 +406,7 @@ contains
         enddo
 
         ! Compute spectral decomposition.
-        call eigs(A, X, eigvals, residuals, info, tolerance=atol_dp)
+        call eigs(A, X, eigvals, residuals, info, tolerance=atol_dp, write_intermediate = .false.)
         call check_info(info, 'eigs', module=this_module_long, procedure='test_evp_rdp')
 
         ! Analytical eigenvalues.
@@ -471,7 +470,7 @@ contains
         allocate(X(test_size)) ; call zero_basis(X)
 
         ! Spectral decomposition.
-        call eighs(A, X, evals, residuals, info, kdim=test_size, tolerance=atol_dp)
+        call eighs(A, X, evals, residuals, info, kdim=test_size, tolerance=atol_dp, write_intermediate = .false.)
         call check_info(info, 'eighs', module=this_module_long, procedure='test_sym_evp_rdp')
 
         ! Analytical eigenvalues.
@@ -589,7 +588,7 @@ contains
         enddo
 
         ! Compute spectral decomposition.
-        call eigs(A, X, eigvals, residuals, info, tolerance=atol_sp)
+        call eigs(A, X, eigvals, residuals, info, tolerance=atol_sp, write_intermediate = .false.)
         call check_info(info, 'eigs', module=this_module_long, procedure='test_evp_csp')
 
         ! Analytical eigenvalues.
@@ -662,7 +661,7 @@ contains
         allocate(X(test_size)) ; call zero_basis(X)
 
         ! Spectral decomposition.
-        call eighs(A, X, evals, residuals, info, kdim=test_size, tolerance=atol_sp)
+        call eighs(A, X, evals, residuals, info, kdim=test_size, tolerance=atol_sp, write_intermediate = .false.)
         call check_info(info, 'eighs', module=this_module_long, procedure='test_hermitian_evp_csp')
 
         ! Analytical eigenvalues.
@@ -780,7 +779,7 @@ contains
         enddo
 
         ! Compute spectral decomposition.
-        call eigs(A, X, eigvals, residuals, info, tolerance=atol_dp)
+        call eigs(A, X, eigvals, residuals, info, tolerance=atol_dp, write_intermediate = .false.)
         call check_info(info, 'eigs', module=this_module_long, procedure='test_evp_cdp')
 
         ! Analytical eigenvalues.
@@ -853,7 +852,7 @@ contains
         allocate(X(test_size)) ; call zero_basis(X)
 
         ! Spectral decomposition.
-        call eighs(A, X, evals, residuals, info, kdim=test_size, tolerance=atol_dp)
+        call eighs(A, X, evals, residuals, info, kdim=test_size, tolerance=atol_dp, write_intermediate = .false.)
         call check_info(info, 'eighs', module=this_module_long, procedure='test_hermitian_evp_cdp')
 
         ! Analytical eigenvalues.
@@ -948,7 +947,7 @@ contains
         enddo
 
         ! Compute spectral decomposition.
-        call svds(A, U, S, V, residuals, info, tolerance=atol_sp)
+        call svds(A, U, S, V, residuals, info, tolerance=atol_sp, write_intermediate = .false.)
         call check_info(info, 'svds', module=this_module_long, procedure='test_svd_rsp')
 
         ! Check correctness of full factorization.
@@ -1039,7 +1038,7 @@ contains
         enddo
 
         ! Compute spectral decomposition.
-        call svds(A, U, S, V, residuals, info, tolerance=atol_dp)
+        call svds(A, U, S, V, residuals, info, tolerance=atol_dp, write_intermediate = .false.)
         call check_info(info, 'svds', module=this_module_long, procedure='test_svd_rdp')
 
         ! Check correctness of full factorization.
@@ -1131,7 +1130,7 @@ contains
         enddo
 
         ! Compute spectral decomposition.
-        call svds(A, U, S, V, residuals, info, tolerance=atol_sp)
+        call svds(A, U, S, V, residuals, info, tolerance=atol_sp, write_intermediate = .false.)
         call check_info(info, 'svds', module=this_module_long, procedure='test_svd_csp')
 
         ! Check correctness of full factorization.
@@ -1223,7 +1222,7 @@ contains
         enddo
 
         ! Compute spectral decomposition.
-        call svds(A, U, S, V, residuals, info, tolerance=atol_dp)
+        call svds(A, U, S, V, residuals, info, tolerance=atol_dp, write_intermediate = .false.)
         call check_info(info, 'svds', module=this_module_long, procedure='test_svd_cdp')
 
         ! Check correctness of full factorization.
