@@ -235,19 +235,20 @@ module LightKrylov_IterativeSolvers
         !!  - `atol` (optional) :   `real` absolute tolerance for the solver.
         !!
         !!  - `preconditioner` (optional)   :   Right preconditioner used to solve the system. It needs
-        !!                                      to be consistent with the `abstract_preconditioner` interface.
-        !!                                      It is an optional `intent(in)` argument.
+        !!              to be consistent with the `abstract_preconditioner` interface.
+        !!              It is an optional `intent(in)` argument.
         !!
         !!  - `options` (optional)  :   Container for the gmres options given by the `gmres_opts` type.
-        !!                              It is an optional `intent(in)` argument.
+        !!              It is an optional `intent(in)` argument.
         !!
-        !!  - `transpose` (optional):   `logical` flag controlling whether \( Ax = b\) or \( A^H x = b \) is being solved.
+        !!  - `transpose` (optional):   `logical` flag controlling whether \( Ax = b\) or \( A^H x = b \) 
+        !!              is being solved.
         !!
         !!  - `meta` (optional) :   Container for the gmres metadata. It needs to be of type `gmres_metadata`.
         !!
-        !!  - `work` (optional) :   Caller-provided workspace of at least `gmres_work_size(kdim)` vectors. It is
-        !!                          shaped with `init_like`, its content is undefined on exit, and it is
-        !!                          never freed by the solver. If absent, the solver allocates it internally.
+        !!  - `work` (optional) :   Caller-provided workspace of at least `gmres_work_size(kdim)` vectors. 
+        !!              It is shaped with `init_like`, its content is undefined on exit, and it is
+        !!              never freed by the solver. If absent, the solver allocates it internally.
 
         ! --- Interface for GMRES with Abstract Linops and Abstract Vectors ---
         #:for kind, type in RC_KINDS_TYPES
@@ -406,19 +407,19 @@ module LightKrylov_IterativeSolvers
         !!
         !!  - `atol` (optional) :   `real` absolute tolerance for the solver.
         !!
-        !!  - `preconditioner` (optional)   :   Right preconditioner used to solve the system. It needs to be
-        !!                                      consistent with the `abstract_preconditioner` interface.
-        !!                                      It is an optional `intent(in)` argument.
+        !!  - `preconditioner` (optional)   :   Right preconditioner used to solve the system. It needs 
+        !!               to be consistent with the `abstract_preconditioner` interface.
+        !!               It is an optional `intent(in)` argument.
         !!
         !!  - `options` (optional)  :   Container for the gmres options given by the `gmres_opts` type.
-        !!                              It is an optional `intent(in)` argument.
+        !!               It is an optional `intent(in)` argument.
         !!
-        !!  - `transpose` (optional):   `logical` flag controlling whether \( Ax = b\) or
-        !!                              \( A^H x = b \) is being solved.
+        !!  - `transpose` (optional):   `logical` flag controlling whether \( Ax = b\) or \( A^H x = b \)
+        !!               is being solved.
         !!
-        !!  - `work` (optional) :   Caller-provided workspace of at least `fgmres_work_size(kdim)` vectors. It is
-        !!                          shaped with `init_like`, its content is undefined on exit, and it is
-        !!                          never freed by the solver. If absent, the solver allocates it internally.
+        !!  - `work` (optional) :   Caller-provided workspace of at least `fgmres_work_size(kdim)` vectors. 
+        !!               It is shaped with `init_like`, its content is undefined on exit, and it is
+        !!               never freed by the solver. If absent, the solver allocates it internally.
         #:for kind, type in RC_KINDS_TYPES
         module subroutine fgmres_${type[0]}$${kind}$(A, b, x, info, rtol, atol, preconditioner, options, transpose, meta, work)
             implicit none(type, external)
@@ -567,14 +568,14 @@ module LightKrylov_IterativeSolvers
         !!  - `atol` (optional) :   `real` absolute tolerance for the solver.
         !!
         !!  - `preconditioner` (optional)   :   Right preconditioner used to solve the system. It needs to be
-        !!                                      consistent with the `abstract_preconditioner` interface.
-        !!                                      It is an optional `intent(in)` argument.
+        !!               consistent with the `abstract_preconditioner` interface.
+        !!               It is an optional `intent(in)` argument.
         !!
         !!  - `options` (optional)  :   Container for the cg options given by the `cg_opts` type.
-        !!                              It is an optional `intent(in)` argument.
+        !!               It is an optional `intent(in)` argument.
         !!
-        !!  - `work` (*optional*) :   Workspace of at least `cg_work_size(nev, kdim)` vectors, allocated
-        !!                            by the caller. Shaped with `init_like`; content undefined on exit; never freed.
+        !!  - `work` (*optional*) :   Workspace of at least `cg_work_size()` vectors, allocated by the 
+        !!               caller. Shaped with `init_like`; content undefined on exit; never freed.
         #:for kind, type in RC_KINDS_TYPES
         module subroutine cg_${type[0]}$${kind}$(A, b, x, info, rtol, atol, preconditioner, options, meta, work)
             implicit none(type, external)
@@ -655,7 +656,7 @@ module LightKrylov_IterativeSolvers
         !!
         !!  - `U`   :   Array of `abstract_vectors` with the same type and kind as `A`. On exit, it
         !!              contains the left singular vectors of `A`. Note that the dimension of `U` fixes
-        !!              the number of eigenpairs computed. It is an `intent(inout)` argument.
+        !!              the number of eigenpairs computed. It is an `intent(out)` argument.
         !!              Note that the user needs to allocate, size and manage `U`.
         !!
         !!  - `S`   :   Rank-1 array of `real` numbers. On exit, it contains the leading
@@ -668,27 +669,28 @@ module LightKrylov_IterativeSolvers
         !!              Note that the user needs to allocate, size and manage `V'.
         !!
         !!  - `residuals`   :   Rank-1 array of `real` numbers. On exit, it contains the residuals
-        !!                      associated with each singular triplet. It is an `intent(out)` argument.
+        !!              associated with each singular triplet. It is an `intent(out)` argument.
         !!
         !!  - `info`    :   `integer` Information flag.
         !!
-        !!  - `u0` (*optional*)   :   `abstract_vector`, optional starting vector to generate the Krylov subspace.
-        !!                             It is an optional intent(in) argument.
+        !!  - `u0` (*optional*)   :   `abstract_vector`, optional starting vector to generate the Krylov 
+        !!              subspace. It is an optional intent(in) argument.
         !!
         !!  - `kdim` (*optional*)   :   `integer`, maximum dimension of the Krylov subspace used to
-        !!                              approximate the leading singular triplets. It is an optional
-        !!                              `intent(in)` argument. By default, `kdim = 4*size(U)`.
+        !!              approximate the leading singular triplets. It is an optional `intent(in)` argument.
+        !!              By default, `kdim = 4*size(U)`.
         !!
-        !!  - `tolerance` (*optional*)  :   `real` tolerance below which a triplet is considered as being converged. It is an
-        !!                                  optional `intent(in)` argument. By default, tolerance = rtol_sp` or `tolerance = rtol_dp`.
+        !!  - `tolerance` (*optional*)  :   `real` tolerance below which a triplet is considered as being  
+        !!              converged. It is an optional `intent(in)` argument.
+        !!              By default, tolerance = rtol_sp` or `tolerance = rtol_dp`.
         !!
         !!  - `write_intermediate` (*optional*) :   `logical` flag determining whether the intermediate 
-        !!                                  singular values are written to file during the iteration. 
-        !!                                  It is an optional `intent(in)` argument.
+        !!              singular values are written to file during the iteration. 
+        !!              It is an optional `intent(in)` argument.
         !!
         !!  - `uwork`, `vwork` (*optional*) :   Workspaces in the spaces of `U` and `V`, each of at least
-        !!                            `svds_work_size(nsv, kdim)` vectors. Same rules as `work` in `eigs`.
-        !!                             They are optional `intent(inout)` arguments.
+        !!              `svds_work_size(nsv, kdim)` vectors. Same rules as `work` in `eigs`.
+        !!              They are optional `intent(inout)` arguments.
         !!
         !!  @note
         !!  This implementation does not currently include an automatic restarting procedure
@@ -701,7 +703,7 @@ module LightKrylov_IterativeSolvers
             !! Linear operator whose leading singular triplets need to be computed.
             class(abstract_vector_${type[0]}$${kind}$), intent(inout) :: U(:)
             !! Leading left singular vectors.
-            real(${kind}$), allocatable, intent(inout) :: S(:)
+            real(${kind}$), allocatable, intent(out) :: S(:)
             !! Leading singular values.
             class(abstract_vector_${type[0]}$${kind}$), intent(inout) :: V(:)
             !! Leading right singular vectors.
@@ -769,30 +771,30 @@ module LightKrylov_IterativeSolvers
         !!              Note that the user needs to allocate, size and manage `X`.
         !!
         !!  - `eigvals` :   Rank-1 array of `real` numbers. On exit, it contains the leading
-        !!                  eigenvalues of `A`. It is an `intent(out)` argument.
+        !!              eigenvalues of `A`. It is an `intent(out)` argument.
         !!
         !!  - `residuals`   :   Rank-1 array of `real` numbers. On exit, it contains the residuals
-        !!                      associated with each eigenpairs. It is an `intent(out)` argument.
+        !!              associated with each eigenpairs. It is an `intent(out)` argument.
         !!
         !!  - `info`    :   `integer` Information flag.
         !!
-        !!  - `x0` (*optional*)   :   `abstract_vector`, optional starting vector to generate the Krylov subspace.
-        !!                             It is an optional intent(in) argument.
+        !!  - `x0` (*optional*)   :   `abstract_vector`, optional starting vector to generate the Krylov
+        !!              subspace. It is an optional intent(in) argument.
         !!
         !!  - `kdim` (*optional*)   :   `integer`, maximum dimension of the Krylov subspace used to
-        !!                              approximate the leading eigenpairs. It is an optional `intent(in)`
-        !!                              argument. By default, `kdim = 4*size(X)`.
+        !!              approximate the leading eigenpairs. It is an optional `intent(in)` argument.
+        !!              By default, `kdim = 4*size(X)`.
         !!
         !!  - `tolerance` (*optional*)  :   `real` tolerance below which an eigenpair is considered as
-        !!                                  being converged. It is an optional `intent(in)` argument. By default,
-        !!                                  `tolerance = rtol_sp` or `tolerance = rtol_dp`.
+        !!              being converged. It is an optional `intent(in)` argument.
+        !!              By default, `tolerance = rtol_sp` or `tolerance = rtol_dp`.
         !!
         !!  - `write_intermediate` (*optional*) :   `logical` flag determining whether the intermediate 
-        !!                                  eigenvalues are written to file during the iteration. 
-        !!                                  It is an optional `intent(in)` argument.
+        !!              eigenvalues are written to file during the iteration. 
+        !!              It is an optional `intent(in)` argument.
         !!
         !!  - `work` (*optional*) :     Workspace (optional) of at least `eighs_work_size(nev, kdim)` 
-        !!                     vectors, allocated by the caller. It is an optional `intent(inout)` argument.
+        !!              vectors, allocated by the caller. It is an optional `intent(inout)` argument.
         !!
         !!  @note
         !!  This implementation does not currently include an automatic restarting procedure
@@ -905,34 +907,33 @@ module LightKrylov_IterativeSolvers
         !!              Note that the user needs to allocate, size and manage `X`.
         !!
         !!  - `eigvals` :   Rank-1 array of `complex` numbers. On exit, it contains the leading
-        !!                  eigenvalues of `A`. It is an `intent(out)` argument.
+        !!              eigenvalues of `A`. It is an `intent(out)` argument.
         !!
         !!  - `residuals`   :   Rank-1 array of `real` numbers. On exit, it contains the residuals
-        !!                      associated with each eigenpairs. It is an `intent(out)` argument.
+        !!              associated with each eigenpairs. It is an `intent(out)` argument.
         !!
         !!  - `info`    :   `integer` Information flag.
         !!
-        !!  - `x0` (*optional*)   :   `abstract_vector`, optional starting vector to generate the Krylov subspace.
-        !!                             It is an optional intent(in) argument.
+        !!  - `x0` (*optional*)   :   `abstract_vector`, optional starting vector to generate the Krylov 
+        !!              subspace. It is an optional intent(in) argument.
         !!
         !!  - `kdim` (*optional*)   :   `integer`, maximum dimension of the Krylov subspace used to
-        !!                              approximate the leading eigenpairs. It is an optional `intent(in)`
-        !!                              argument. By default, `kdim = 4*size(X)`.
+        !!              approximate the leading eigenpairs. It is an optional `intent(in)` argument. 
+        !!              By default, `kdim = 4*size(X)`.
         !!
         !!  - `tolerance` (*optional*)  :   `real` tolerance below which an eigenpair is considered as
-        !!                                  being converged. It is an optional `intent(in)` argument.
-        !!                                  By default, `tolerance = rtol_sp` or `tolerance = rtol_dp`.
+        !!              being converged. It is an optional `intent(in)` argument.
+        !!              By default, `tolerance = rtol_sp` or `tolerance = rtol_dp`.
         !!
         !!  - `transpose` (*optional*)  :   `logical` flag determining whether the eigenvalues of \(A\)
-        !!                                  or \(A^H\) need to be computed. It is an optional `intent(in)`
-        !!                                  argument.
+        !!              or \(A^H\) need to be computed. It is an optional `intent(in)` argument.
         !!
         !!  - `write_intermediate` (*optional*) :   `logical` flag determining whether the intermediate 
-        !!                                  eigenvalues are written to file during the iteration. 
-        !!                                  It is an optional `intent(in)` argument.
+        !!              eigenvalues are written to file during the iteration. 
+        !!              It is an optional `intent(in)` argument.
         !!
-        !!!  - `work` (*optional*) :     Workspace (optional) of at least `eihs_work_size(nev, kdim)` 
-        !!                     vectors, allocated by the caller. It is an optional `intent(inout)` argument.
+        !!  - `work` (*optional*) :     Workspace (optional) of at least `eigs_work_size(nev, kdim)` 
+        !!              vectors, allocated by the caller. It is an optional `intent(inout)` argument.
         !!
       #:for kind, type in RC_KINDS_TYPES
       module subroutine eigs_${type[0]}$${kind}$(A, X, eigvals, residuals, info, x0, kdim, tolerance, transpose, write_intermediate, work)
