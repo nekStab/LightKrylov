@@ -429,6 +429,10 @@ contains
 
         !> Reference response.
         allocate(X0, Fx, dF, alpha_x, delta, Jdelta, wrk, mold=sys%jacobian%X)
+        call X0%init_like(sys%jacobian%X);      call Fx%init_like(sys%jacobian%X)
+        call dF%init_like(sys%jacobian%X);      call alpha_x%init_like(sys%jacobian%X)
+        call delta%init_like(sys%jacobian%X);   call Jdelta%init_like(sys%jacobian%X)
+        call wrk%init_like(sys%jacobian%X)
         call X0%zero()
         call X0%add(sys%jacobian%X) 
         xnorm = X0%norm()
@@ -485,6 +489,8 @@ contains
                 r1_prev = r1
             end do steps
         end do
+        call X0%free();    call Fx%free();     call dF%free();   call alpha_x%free()
+        call delta%free(); call Jdelta%free(); call wrk%free()
         deallocate(X0, Fx, dF, alpha_x, delta, Jdelta, wrk)
     end subroutine taylor_test_system_linearization_rsp
 
@@ -540,6 +546,10 @@ contains
 
         !> Reference response.
         allocate(X0, Fx, dF, alpha_x, delta, Jdelta, wrk, mold=sys%jacobian%X)
+        call X0%init_like(sys%jacobian%X);      call Fx%init_like(sys%jacobian%X)
+        call dF%init_like(sys%jacobian%X);      call alpha_x%init_like(sys%jacobian%X)
+        call delta%init_like(sys%jacobian%X);   call Jdelta%init_like(sys%jacobian%X)
+        call wrk%init_like(sys%jacobian%X)
         call X0%zero()
         call X0%add(sys%jacobian%X) 
         xnorm = X0%norm()
@@ -596,6 +606,8 @@ contains
                 r1_prev = r1
             end do steps
         end do
+        call X0%free();    call Fx%free();     call dF%free();   call alpha_x%free()
+        call delta%free(); call Jdelta%free(); call wrk%free()
         deallocate(X0, Fx, dF, alpha_x, delta, Jdelta, wrk)
     end subroutine taylor_test_system_linearization_rdp
 
@@ -651,6 +663,10 @@ contains
 
         !> Reference response.
         allocate(X0, Fx, dF, alpha_x, delta, Jdelta, wrk, mold=sys%jacobian%X)
+        call X0%init_like(sys%jacobian%X);      call Fx%init_like(sys%jacobian%X)
+        call dF%init_like(sys%jacobian%X);      call alpha_x%init_like(sys%jacobian%X)
+        call delta%init_like(sys%jacobian%X);   call Jdelta%init_like(sys%jacobian%X)
+        call wrk%init_like(sys%jacobian%X)
         call X0%zero()
         call X0%add(sys%jacobian%X) 
         xnorm = X0%norm()
@@ -709,6 +725,8 @@ contains
                 r1_prev = r1
             end do steps
         end do
+        call X0%free();    call Fx%free();     call dF%free();   call alpha_x%free()
+        call delta%free(); call Jdelta%free(); call wrk%free()
         deallocate(X0, Fx, dF, alpha_x, delta, Jdelta, wrk)
     end subroutine taylor_test_system_linearization_csp
 
@@ -764,6 +782,10 @@ contains
 
         !> Reference response.
         allocate(X0, Fx, dF, alpha_x, delta, Jdelta, wrk, mold=sys%jacobian%X)
+        call X0%init_like(sys%jacobian%X);      call Fx%init_like(sys%jacobian%X)
+        call dF%init_like(sys%jacobian%X);      call alpha_x%init_like(sys%jacobian%X)
+        call delta%init_like(sys%jacobian%X);   call Jdelta%init_like(sys%jacobian%X)
+        call wrk%init_like(sys%jacobian%X)
         call X0%zero()
         call X0%add(sys%jacobian%X) 
         xnorm = X0%norm()
@@ -822,6 +844,8 @@ contains
                 r1_prev = r1
             end do steps
         end do
+        call X0%free();    call Fx%free();     call dF%free();   call alpha_x%free()
+        call delta%free(); call Jdelta%free(); call wrk%free()
         deallocate(X0, Fx, dF, alpha_x, delta, Jdelta, wrk)
     end subroutine taylor_test_system_linearization_cdp
 
