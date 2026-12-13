@@ -52,8 +52,68 @@ contains
                     #:endif
                     new_unittest("KS eigs computation", test_ks_evp_${type[0]}$${kind}$) &
                     ]
+        #:if kind == "dp"
+        testsuite = [testsuite, new_unittest("Eigs leading eigenvalues", test_leading_evp_${type[0]}$${kind}$)]
+        #:endif
         return
     end subroutine collect_eig_${type[0]}$${kind}$_testsuite
+
+    #:if kind == "dp"
+    subroutine test_leading_evp_${type[0]}$${kind}$(error)
+        ! Error type.
+        type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_leading_evp_${type[0]}$${kind}$"
+        ! Test linear operator.
+        type(linop_${type[0]}$${kind}$), allocatable :: A
+        ! Eigenvectors and starting vector.
+        type(vector_${type[0]}$${kind}$), allocatable :: X(:), x0
+        ! evals.
+        complex(${kind}$), allocatable :: eigvals(:)
+        ! Residuals.
+        real(${kind}$), allocatable :: residuals(:)
+        ! Information flag.
+        integer :: info
+        ! Miscellaneous.
+        integer :: i
+        integer, parameter :: nev = 4, nisolated = 4
+        real(${kind}$), parameter :: tol = 1.0e-10_${kind}$, bulk_max = 10.0_${kind}$
+        real(${kind}$) :: true_eigvals(nev), spacing_, err
+        character(len=256) :: msg
+
+        ! Diagonal matrix with isolated eigenvalues -8, -7, -6, -5 and a dense bulk in
+        ! [0, 10]. The isolated Ritz values converge first, but they are smaller in
+        ! modulus than the nev leading eigenvalues at the top of the bulk.
+        A = linop_${type[0]}$${kind}$() ; A%data = 0.0_${kind}$
+        spacing_ = bulk_max / (test_size - nisolated - 1)
+        do i = 1, nisolated
+            A%data(i, i) = -9.0_${kind}$ + i
+        enddo
+        do i = nisolated+1, test_size
+            A%data(i, i) = (i - nisolated - 1) * spacing_
+        enddo
+
+        ! Starting vector with a component along every eigenvector.
+        allocate(x0) ; x0%data = 1.0_${kind}$
+        allocate(X(nev)) ; call zero_basis(X)
+
+        ! Compute spectral decomposition.
+        call eigs(A, X, eigvals, residuals, info, x0=x0, kdim=32, tolerance=tol, write_intermediate = .false.)
+        call check_info(info, 'eigs', module=this_module_long, procedure=this_test)
+
+        ! Analytical eigenvalues.
+        do i = 1, nev
+            true_eigvals(i) = bulk_max - (i-1)*spacing_
+        enddo
+
+        ! The matrix is normal: a residual below tol bounds the eigenvalue error by tol.
+        err = maxval(abs(eigvals - true_eigvals))
+        call get_err_str(msg, "max err: ", err)
+        call check(error, err < tol)
+        call check_test(error, this_test, info='eval correctness', context=msg)
+        return
+    end subroutine test_leading_evp_${type[0]}$${kind}$
+    #:endif
 
    subroutine test_ks_evp_${type[0]}$${kind}$(error)
         ! Error type.

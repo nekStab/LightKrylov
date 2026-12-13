@@ -144,9 +144,14 @@ contains
                   residuals_wrk(i) = eigenvalue_residual_rsp(beta, alpha)
                enddo
 
-               ! Check convergence.
+               ! Check convergence of the nev leading Ritz values only, sorted as in the post-process.
                niter = niter + 1
-               conv = count(residuals_wrk(:k) < tol)
+               block
+               integer :: indices(kdim_)
+               real(sp) :: abs_eigvals(kdim_)
+               abs_eigvals = abs(eigvals_wrk) ; call sort_index(abs_eigvals, indices, reverse=.true.)
+               conv = count(residuals_wrk(indices(:min(k, nev))) < tol)
+               end block
                write(msg,'(I0,A,I0,A,I0,A)') conv, '/', nev, ' eigenvalues converged after ', niter, &
                            & ' steps of the Arnoldi process.'
                call log_information(msg, this_module, this_procedure)
@@ -303,9 +308,14 @@ contains
                   residuals_wrk(i) = eigenvalue_residual_rdp(beta, alpha)
                enddo
 
-               ! Check convergence.
+               ! Check convergence of the nev leading Ritz values only, sorted as in the post-process.
                niter = niter + 1
-               conv = count(residuals_wrk(:k) < tol)
+               block
+               integer :: indices(kdim_)
+               real(dp) :: abs_eigvals(kdim_)
+               abs_eigvals = abs(eigvals_wrk) ; call sort_index(abs_eigvals, indices, reverse=.true.)
+               conv = count(residuals_wrk(indices(:min(k, nev))) < tol)
+               end block
                write(msg,'(I0,A,I0,A,I0,A)') conv, '/', nev, ' eigenvalues converged after ', niter, &
                            & ' steps of the Arnoldi process.'
                call log_information(msg, this_module, this_procedure)
@@ -452,9 +462,14 @@ contains
                beta = H(k+1, k)
                residuals_wrk(:k) = eigenvalue_residual_csp(beta, eigvecs_wrk(k,:k))
 
-               ! Check convergence.
+               ! Check convergence of the nev leading Ritz values only, sorted as in the post-process.
                niter = niter + 1
-               conv = count(residuals_wrk(:k) < tol)
+               block
+               integer :: indices(kdim_)
+               real(sp) :: abs_eigvals(kdim_)
+               abs_eigvals = abs(eigvals_wrk) ; call sort_index(abs_eigvals, indices, reverse=.true.)
+               conv = count(residuals_wrk(indices(:min(k, nev))) < tol)
+               end block
                write(msg,'(I0,A,I0,A,I0,A)') conv, '/', nev, ' eigenvalues converged after ', niter, &
                            & ' steps of the Arnoldi process.'
                call log_information(msg, this_module, this_procedure)
@@ -601,9 +616,14 @@ contains
                beta = H(k+1, k)
                residuals_wrk(:k) = eigenvalue_residual_cdp(beta, eigvecs_wrk(k,:k))
 
-               ! Check convergence.
+               ! Check convergence of the nev leading Ritz values only, sorted as in the post-process.
                niter = niter + 1
-               conv = count(residuals_wrk(:k) < tol)
+               block
+               integer :: indices(kdim_)
+               real(dp) :: abs_eigvals(kdim_)
+               abs_eigvals = abs(eigvals_wrk) ; call sort_index(abs_eigvals, indices, reverse=.true.)
+               conv = count(residuals_wrk(indices(:min(k, nev))) < tol)
+               end block
                write(msg,'(I0,A,I0,A,I0,A)') conv, '/', nev, ' eigenvalues converged after ', niter, &
                            & ' steps of the Arnoldi process.'
                call log_information(msg, this_module, this_procedure)
