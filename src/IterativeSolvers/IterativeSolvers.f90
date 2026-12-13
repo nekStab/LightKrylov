@@ -1662,6 +1662,110 @@ module LightKrylov_IterativeSolvers
         module procedure save_eigenspectrum_cdp
     end interface
 
+   type, abstract, public :: eigs_checkpoint_rsp
+      !! User-defined storage for an `eigs` Krylov-Schur checkpoint. `save` receives
+      !! `basis(:kstart)`, all of `H`, and `kstart`, `niter`, `krst`. `load` must
+      !! restore them and reject a checkpoint with the wrong `H` shape.
+   contains
+      procedure(eigs_save_rsp), deferred :: save
+      procedure(eigs_load_rsp), deferred :: load
+   end type eigs_checkpoint_rsp
+   type, abstract, public :: eigs_checkpoint_rdp
+      !! User-defined storage for an `eigs` Krylov-Schur checkpoint. `save` receives
+      !! `basis(:kstart)`, all of `H`, and `kstart`, `niter`, `krst`. `load` must
+      !! restore them and reject a checkpoint with the wrong `H` shape.
+   contains
+      procedure(eigs_save_rdp), deferred :: save
+      procedure(eigs_load_rdp), deferred :: load
+   end type eigs_checkpoint_rdp
+   type, abstract, public :: eigs_checkpoint_csp
+      !! User-defined storage for an `eigs` Krylov-Schur checkpoint. `save` receives
+      !! `basis(:kstart)`, all of `H`, and `kstart`, `niter`, `krst`. `load` must
+      !! restore them and reject a checkpoint with the wrong `H` shape.
+   contains
+      procedure(eigs_save_csp), deferred :: save
+      procedure(eigs_load_csp), deferred :: load
+   end type eigs_checkpoint_csp
+   type, abstract, public :: eigs_checkpoint_cdp
+      !! User-defined storage for an `eigs` Krylov-Schur checkpoint. `save` receives
+      !! `basis(:kstart)`, all of `H`, and `kstart`, `niter`, `krst`. `load` must
+      !! restore them and reject a checkpoint with the wrong `H` shape.
+   contains
+      procedure(eigs_save_cdp), deferred :: save
+      procedure(eigs_load_cdp), deferred :: load
+   end type eigs_checkpoint_cdp
+
+   abstract interface
+      subroutine eigs_save_rsp(self, basis, H, kstart, niter, krst, request_stop)
+         import eigs_checkpoint_rsp, abstract_vector_rsp, sp
+         class(eigs_checkpoint_rsp), intent(inout) :: self
+         class(abstract_vector_rsp), intent(in) :: basis(:)
+         real(sp), intent(in) :: H(:, :)
+         integer, intent(in) :: kstart, niter, krst
+         logical, intent(out) :: request_stop
+      end subroutine eigs_save_rsp
+
+      subroutine eigs_load_rsp(self, basis, H, kstart, niter, krst, loaded)
+         import eigs_checkpoint_rsp, abstract_vector_rsp, sp
+         class(eigs_checkpoint_rsp), intent(inout) :: self
+         class(abstract_vector_rsp), intent(inout) :: basis(:)
+         real(sp), intent(inout) :: H(:, :)
+         integer, intent(out) :: kstart, niter, krst
+         logical, intent(out) :: loaded
+      end subroutine eigs_load_rsp
+      subroutine eigs_save_rdp(self, basis, H, kstart, niter, krst, request_stop)
+         import eigs_checkpoint_rdp, abstract_vector_rdp, dp
+         class(eigs_checkpoint_rdp), intent(inout) :: self
+         class(abstract_vector_rdp), intent(in) :: basis(:)
+         real(dp), intent(in) :: H(:, :)
+         integer, intent(in) :: kstart, niter, krst
+         logical, intent(out) :: request_stop
+      end subroutine eigs_save_rdp
+
+      subroutine eigs_load_rdp(self, basis, H, kstart, niter, krst, loaded)
+         import eigs_checkpoint_rdp, abstract_vector_rdp, dp
+         class(eigs_checkpoint_rdp), intent(inout) :: self
+         class(abstract_vector_rdp), intent(inout) :: basis(:)
+         real(dp), intent(inout) :: H(:, :)
+         integer, intent(out) :: kstart, niter, krst
+         logical, intent(out) :: loaded
+      end subroutine eigs_load_rdp
+      subroutine eigs_save_csp(self, basis, H, kstart, niter, krst, request_stop)
+         import eigs_checkpoint_csp, abstract_vector_csp, sp
+         class(eigs_checkpoint_csp), intent(inout) :: self
+         class(abstract_vector_csp), intent(in) :: basis(:)
+         complex(sp), intent(in) :: H(:, :)
+         integer, intent(in) :: kstart, niter, krst
+         logical, intent(out) :: request_stop
+      end subroutine eigs_save_csp
+
+      subroutine eigs_load_csp(self, basis, H, kstart, niter, krst, loaded)
+         import eigs_checkpoint_csp, abstract_vector_csp, sp
+         class(eigs_checkpoint_csp), intent(inout) :: self
+         class(abstract_vector_csp), intent(inout) :: basis(:)
+         complex(sp), intent(inout) :: H(:, :)
+         integer, intent(out) :: kstart, niter, krst
+         logical, intent(out) :: loaded
+      end subroutine eigs_load_csp
+      subroutine eigs_save_cdp(self, basis, H, kstart, niter, krst, request_stop)
+         import eigs_checkpoint_cdp, abstract_vector_cdp, dp
+         class(eigs_checkpoint_cdp), intent(inout) :: self
+         class(abstract_vector_cdp), intent(in) :: basis(:)
+         complex(dp), intent(in) :: H(:, :)
+         integer, intent(in) :: kstart, niter, krst
+         logical, intent(out) :: request_stop
+      end subroutine eigs_save_cdp
+
+      subroutine eigs_load_cdp(self, basis, H, kstart, niter, krst, loaded)
+         import eigs_checkpoint_cdp, abstract_vector_cdp, dp
+         class(eigs_checkpoint_cdp), intent(inout) :: self
+         class(abstract_vector_cdp), intent(inout) :: basis(:)
+         complex(dp), intent(inout) :: H(:, :)
+         integer, intent(out) :: kstart, niter, krst
+         logical, intent(out) :: loaded
+      end subroutine eigs_load_cdp
+   end interface
+
     interface eigs
         !!  ### Description
         !!
@@ -1691,7 +1795,8 @@ module LightKrylov_IterativeSolvers
         !!  ### Syntax
         !!
         !!  ```fortran
-        !!      call eigs(A, X, eigvals, residuals, info [, x0] [, kdim] [,tolerance] [, transpose] [, work])
+        !!      call eigs(A, X, eigvals, residuals, info [, x0] [, kdim] [,tolerance] [, transpose] [, work] &
+        !!                [, checkpoint])
         !!  ```
         !!
         !!  ### Arguments
@@ -1711,7 +1816,9 @@ module LightKrylov_IterativeSolvers
         !!  - `residuals`   :   Rank-1 array of `real` numbers. On exit, it contains the residuals
         !!              associated with each eigenpairs. It is an `intent(out)` argument.
         !!
-        !!  - `info`    :   `integer` Information flag.
+        !!  - `info`    :   `integer` Information flag. If `checkpoint%save` requests a stop,
+        !!              `info` is the negative number of Arnoldi steps. Check it before calling
+        !!              `check_info`; `eigvals` and `residuals` are unallocated and `X` is unchanged.
         !!
         !!  - `x0` (*optional*)   :   `abstract_vector`, optional starting vector to generate the Krylov 
         !!              subspace. It is an optional intent(in) argument.
@@ -1734,7 +1841,17 @@ module LightKrylov_IterativeSolvers
         !!  - `work` (*optional*) :     Workspace (optional) of at least `eigs_work_size(nev, kdim)` 
         !!              vectors, allocated by the caller. It is an optional `intent(inout)` argument.
         !!
-      module subroutine eigs_rsp(A, X, eigvals, residuals, info, x0, kdim, tolerance, transpose, write_intermediate, work)
+        !!  - `checkpoint` (*optional*) : User-defined checkpoint hook. `load` is called before
+        !!              Arnoldi; `save` is called after each Krylov-Schur restart. The hook owns
+        !!              vector I/O and may request a stop before the next Arnoldi step. `x0` is
+        !!              ignored when a checkpoint is loaded. The caller must check that `nev`,
+        !!              `kdim`, `transpose` and the operator match the saved run; `eigs` does not
+        !!              check these. The caller must also discard a checkpoint after convergence
+        !!              to avoid loading it again. Under MPI, `loaded` and `request_stop` must
+        !!              agree on all ranks.
+        !!
+      module subroutine eigs_rsp(A, X, eigvals, residuals, info, x0, kdim, tolerance, transpose, write_intermediate, work,&
+          & checkpoint)
          implicit none(type, external)
          class(abstract_linop_rsp), intent(inout) :: A
          !! Linear operator whose leading eigenpairs need to be computed.
@@ -1759,9 +1876,12 @@ module LightKrylov_IterativeSolvers
          class(abstract_vector_rsp), optional, intent(inout), target :: work(:)
          !! Workspace (optional) of at least `eigs_work_size(nev, kdim)` vectors, allocated by the caller.
          !! It is shaped with `init_like` and its content is undefined on exit; it is never freed here.
+         class(eigs_checkpoint_rsp), optional, intent(inout) :: checkpoint
+         !! Optional checkpoint hook; storage and vector I/O belong to the caller.
       end subroutine eigs_rsp
 
-      module subroutine eigs_rdp(A, X, eigvals, residuals, info, x0, kdim, tolerance, transpose, write_intermediate, work)
+      module subroutine eigs_rdp(A, X, eigvals, residuals, info, x0, kdim, tolerance, transpose, write_intermediate, work,&
+          & checkpoint)
          implicit none(type, external)
          class(abstract_linop_rdp), intent(inout) :: A
          !! Linear operator whose leading eigenpairs need to be computed.
@@ -1786,9 +1906,12 @@ module LightKrylov_IterativeSolvers
          class(abstract_vector_rdp), optional, intent(inout), target :: work(:)
          !! Workspace (optional) of at least `eigs_work_size(nev, kdim)` vectors, allocated by the caller.
          !! It is shaped with `init_like` and its content is undefined on exit; it is never freed here.
+         class(eigs_checkpoint_rdp), optional, intent(inout) :: checkpoint
+         !! Optional checkpoint hook; storage and vector I/O belong to the caller.
       end subroutine eigs_rdp
 
-      module subroutine eigs_csp(A, X, eigvals, residuals, info, x0, kdim, tolerance, transpose, write_intermediate, work)
+      module subroutine eigs_csp(A, X, eigvals, residuals, info, x0, kdim, tolerance, transpose, write_intermediate, work,&
+          & checkpoint)
          implicit none(type, external)
          class(abstract_linop_csp), intent(inout) :: A
          !! Linear operator whose leading eigenpairs need to be computed.
@@ -1813,9 +1936,12 @@ module LightKrylov_IterativeSolvers
          class(abstract_vector_csp), optional, intent(inout), target :: work(:)
          !! Workspace (optional) of at least `eigs_work_size(nev, kdim)` vectors, allocated by the caller.
          !! It is shaped with `init_like` and its content is undefined on exit; it is never freed here.
+         class(eigs_checkpoint_csp), optional, intent(inout) :: checkpoint
+         !! Optional checkpoint hook; storage and vector I/O belong to the caller.
       end subroutine eigs_csp
 
-      module subroutine eigs_cdp(A, X, eigvals, residuals, info, x0, kdim, tolerance, transpose, write_intermediate, work)
+      module subroutine eigs_cdp(A, X, eigvals, residuals, info, x0, kdim, tolerance, transpose, write_intermediate, work,&
+          & checkpoint)
          implicit none(type, external)
          class(abstract_linop_cdp), intent(inout) :: A
          !! Linear operator whose leading eigenpairs need to be computed.
@@ -1840,6 +1966,8 @@ module LightKrylov_IterativeSolvers
          class(abstract_vector_cdp), optional, intent(inout), target :: work(:)
          !! Workspace (optional) of at least `eigs_work_size(nev, kdim)` vectors, allocated by the caller.
          !! It is shaped with `init_like` and its content is undefined on exit; it is never freed here.
+         class(eigs_checkpoint_cdp), optional, intent(inout) :: checkpoint
+         !! Optional checkpoint hook; storage and vector I/O belong to the caller.
       end subroutine eigs_cdp
 
    end interface

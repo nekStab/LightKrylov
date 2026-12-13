@@ -71,7 +71,7 @@ contains
       real(sp) :: tol, x0_norm
       real(sp) :: beta
       real(sp) :: alpha
-      logical :: outpost
+      logical :: outpost, loaded, request_stop
       character(len=256) :: msg
 
       if (time_lightkrylov()) call timer%start(this_procedure)
@@ -97,14 +97,6 @@ contains
          call init_like_basis(wloc, X(1))
          Xwrk => wloc(1:kdim_+1) ; Kwrk => wloc(kdim_+2:nwork)
       endif
-      call zero_basis(Xwrk)
-
-      if (present(x0)) then
-         call copy(Xwrk(1), x0)
-         x0_norm = x0%norm(); call Xwrk(1)%scal(one_rsp/x0_norm)
-      else
-         call Xwrk(1)%rand(.true.)
-      endif
       allocate(H(kdim_+1, kdim_), source=zero_rsp, stat=iostat, errmsg=msg)
       call check_allocation(iostat, msg, this_module, this_procedure)
       allocate(eigvecs_wrk(kdim_, kdim_), source=zero_rsp, stat=iostat, errmsg=msg)
@@ -114,10 +106,27 @@ contains
       allocate(residuals_wrk(kdim_), source=zero_rsp, stat=iostat, errmsg=msg)
       call check_allocation(iostat, msg, this_module, this_procedure)
 
-      ! Ritz eigenpairs computation.
-      H = 0.0_sp
-
+      ! Restore the retained Krylov-Schur basis, or start a new Arnoldi process.
       kstart = 1 ; conv = 0 ; niter = 0 ; krst = 1
+      loaded = .false.
+      call zero_basis(Xwrk)
+      if (present(checkpoint)) call checkpoint%load(Xwrk, H, kstart, niter, krst, loaded)
+      if (loaded) then
+         if (kstart < 1 .or. kstart > kdim_ .or. niter < 0 .or. krst < 1) &
+            call stop_error('Invalid eigs checkpoint state.', this_module, this_procedure)
+         call log_information('Resuming Arnoldi process from checkpoint.', this_module, this_procedure)
+      else
+         kstart = 1 ; niter = 0 ; krst = 1
+         H = zero_rsp
+         if (present(x0)) then
+            call copy(Xwrk(1), x0)
+            x0_norm = x0%norm(); call Xwrk(1)%scal(one_rsp/x0_norm)
+         else
+            call Xwrk(1)%rand(.true.)
+         endif
+      endif
+
+      ! Ritz eigenpairs computation.
       krylovschur: do while (conv < nev)
 
          arnoldi_factorization: do k = kstart, kdim_
@@ -161,6 +170,19 @@ contains
          ! Krylov-Schur restarting procedure.
          krst  = krst + 1
          call krylov_schur(kstart, Xwrk, H, median_selector, work=Kwrk) ; kstart = kstart + 1
+         if (present(checkpoint)) then
+            call checkpoint%save(Xwrk(:kstart), H, kstart, niter, krst, request_stop)
+            if (request_stop) then
+               info = -niter
+               deallocate(eigvals)
+               nullify(Xwrk, Kwrk)
+               if (.not. present(work)) then
+                  call free_basis(wloc) ; deallocate(wloc)
+               endif
+               if (time_lightkrylov()) call timer%stop(this_procedure)
+               return
+            endif
+         endif
 
       end do krylovschur
 
@@ -230,7 +252,7 @@ contains
       real(dp) :: tol, x0_norm
       real(dp) :: beta
       real(dp) :: alpha
-      logical :: outpost
+      logical :: outpost, loaded, request_stop
       character(len=256) :: msg
 
       if (time_lightkrylov()) call timer%start(this_procedure)
@@ -256,14 +278,6 @@ contains
          call init_like_basis(wloc, X(1))
          Xwrk => wloc(1:kdim_+1) ; Kwrk => wloc(kdim_+2:nwork)
       endif
-      call zero_basis(Xwrk)
-
-      if (present(x0)) then
-         call copy(Xwrk(1), x0)
-         x0_norm = x0%norm(); call Xwrk(1)%scal(one_rdp/x0_norm)
-      else
-         call Xwrk(1)%rand(.true.)
-      endif
       allocate(H(kdim_+1, kdim_), source=zero_rdp, stat=iostat, errmsg=msg)
       call check_allocation(iostat, msg, this_module, this_procedure)
       allocate(eigvecs_wrk(kdim_, kdim_), source=zero_rdp, stat=iostat, errmsg=msg)
@@ -273,10 +287,27 @@ contains
       allocate(residuals_wrk(kdim_), source=zero_rdp, stat=iostat, errmsg=msg)
       call check_allocation(iostat, msg, this_module, this_procedure)
 
-      ! Ritz eigenpairs computation.
-      H = 0.0_dp
-
+      ! Restore the retained Krylov-Schur basis, or start a new Arnoldi process.
       kstart = 1 ; conv = 0 ; niter = 0 ; krst = 1
+      loaded = .false.
+      call zero_basis(Xwrk)
+      if (present(checkpoint)) call checkpoint%load(Xwrk, H, kstart, niter, krst, loaded)
+      if (loaded) then
+         if (kstart < 1 .or. kstart > kdim_ .or. niter < 0 .or. krst < 1) &
+            call stop_error('Invalid eigs checkpoint state.', this_module, this_procedure)
+         call log_information('Resuming Arnoldi process from checkpoint.', this_module, this_procedure)
+      else
+         kstart = 1 ; niter = 0 ; krst = 1
+         H = zero_rdp
+         if (present(x0)) then
+            call copy(Xwrk(1), x0)
+            x0_norm = x0%norm(); call Xwrk(1)%scal(one_rdp/x0_norm)
+         else
+            call Xwrk(1)%rand(.true.)
+         endif
+      endif
+
+      ! Ritz eigenpairs computation.
       krylovschur: do while (conv < nev)
 
          arnoldi_factorization: do k = kstart, kdim_
@@ -320,6 +351,19 @@ contains
          ! Krylov-Schur restarting procedure.
          krst  = krst + 1
          call krylov_schur(kstart, Xwrk, H, median_selector, work=Kwrk) ; kstart = kstart + 1
+         if (present(checkpoint)) then
+            call checkpoint%save(Xwrk(:kstart), H, kstart, niter, krst, request_stop)
+            if (request_stop) then
+               info = -niter
+               deallocate(eigvals)
+               nullify(Xwrk, Kwrk)
+               if (.not. present(work)) then
+                  call free_basis(wloc) ; deallocate(wloc)
+               endif
+               if (time_lightkrylov()) call timer%stop(this_procedure)
+               return
+            endif
+         endif
 
       end do krylovschur
 
@@ -388,7 +432,7 @@ contains
       integer :: i, j, k, niter, krst, iostat
       real(sp) :: tol, x0_norm
       complex(sp) :: beta
-      logical :: outpost
+      logical :: outpost, loaded, request_stop
       character(len=256) :: msg
 
       if (time_lightkrylov()) call timer%start(this_procedure)
@@ -414,14 +458,6 @@ contains
          call init_like_basis(wloc, X(1))
          Xwrk => wloc(1:kdim_+1) ; Kwrk => wloc(kdim_+2:nwork)
       endif
-      call zero_basis(Xwrk)
-
-      if (present(x0)) then
-         call copy(Xwrk(1), x0)
-         x0_norm = x0%norm(); call Xwrk(1)%scal(one_csp/x0_norm)
-      else
-         call Xwrk(1)%rand(.true.)
-      endif
       allocate(H(kdim_+1, kdim_), source=zero_csp, stat=iostat, errmsg=msg)
       call check_allocation(iostat, msg, this_module, this_procedure)
       allocate(eigvecs_wrk(kdim_, kdim_), source=zero_csp, stat=iostat, errmsg=msg)
@@ -431,10 +467,27 @@ contains
       allocate(residuals_wrk(kdim_), source=zero_rsp, stat=iostat, errmsg=msg)
       call check_allocation(iostat, msg, this_module, this_procedure)
 
-      ! Ritz eigenpairs computation.
-      H = 0.0_sp
-
+      ! Restore the retained Krylov-Schur basis, or start a new Arnoldi process.
       kstart = 1 ; conv = 0 ; niter = 0 ; krst = 1
+      loaded = .false.
+      call zero_basis(Xwrk)
+      if (present(checkpoint)) call checkpoint%load(Xwrk, H, kstart, niter, krst, loaded)
+      if (loaded) then
+         if (kstart < 1 .or. kstart > kdim_ .or. niter < 0 .or. krst < 1) &
+            call stop_error('Invalid eigs checkpoint state.', this_module, this_procedure)
+         call log_information('Resuming Arnoldi process from checkpoint.', this_module, this_procedure)
+      else
+         kstart = 1 ; niter = 0 ; krst = 1
+         H = zero_csp
+         if (present(x0)) then
+            call copy(Xwrk(1), x0)
+            x0_norm = x0%norm(); call Xwrk(1)%scal(one_csp/x0_norm)
+         else
+            call Xwrk(1)%rand(.true.)
+         endif
+      endif
+
+      ! Ritz eigenpairs computation.
       krylovschur: do while (conv < nev)
 
          arnoldi_factorization: do k = kstart, kdim_
@@ -469,6 +522,19 @@ contains
          ! Krylov-Schur restarting procedure.
          krst  = krst + 1
          call krylov_schur(kstart, Xwrk, H, median_selector, work=Kwrk) ; kstart = kstart + 1
+         if (present(checkpoint)) then
+            call checkpoint%save(Xwrk(:kstart), H, kstart, niter, krst, request_stop)
+            if (request_stop) then
+               info = -niter
+               deallocate(eigvals)
+               nullify(Xwrk, Kwrk)
+               if (.not. present(work)) then
+                  call free_basis(wloc) ; deallocate(wloc)
+               endif
+               if (time_lightkrylov()) call timer%stop(this_procedure)
+               return
+            endif
+         endif
 
       end do krylovschur
 
@@ -537,7 +603,7 @@ contains
       integer :: i, j, k, niter, krst, iostat
       real(dp) :: tol, x0_norm
       complex(dp) :: beta
-      logical :: outpost
+      logical :: outpost, loaded, request_stop
       character(len=256) :: msg
 
       if (time_lightkrylov()) call timer%start(this_procedure)
@@ -563,14 +629,6 @@ contains
          call init_like_basis(wloc, X(1))
          Xwrk => wloc(1:kdim_+1) ; Kwrk => wloc(kdim_+2:nwork)
       endif
-      call zero_basis(Xwrk)
-
-      if (present(x0)) then
-         call copy(Xwrk(1), x0)
-         x0_norm = x0%norm(); call Xwrk(1)%scal(one_cdp/x0_norm)
-      else
-         call Xwrk(1)%rand(.true.)
-      endif
       allocate(H(kdim_+1, kdim_), source=zero_cdp, stat=iostat, errmsg=msg)
       call check_allocation(iostat, msg, this_module, this_procedure)
       allocate(eigvecs_wrk(kdim_, kdim_), source=zero_cdp, stat=iostat, errmsg=msg)
@@ -580,10 +638,27 @@ contains
       allocate(residuals_wrk(kdim_), source=zero_rdp, stat=iostat, errmsg=msg)
       call check_allocation(iostat, msg, this_module, this_procedure)
 
-      ! Ritz eigenpairs computation.
-      H = 0.0_dp
-
+      ! Restore the retained Krylov-Schur basis, or start a new Arnoldi process.
       kstart = 1 ; conv = 0 ; niter = 0 ; krst = 1
+      loaded = .false.
+      call zero_basis(Xwrk)
+      if (present(checkpoint)) call checkpoint%load(Xwrk, H, kstart, niter, krst, loaded)
+      if (loaded) then
+         if (kstart < 1 .or. kstart > kdim_ .or. niter < 0 .or. krst < 1) &
+            call stop_error('Invalid eigs checkpoint state.', this_module, this_procedure)
+         call log_information('Resuming Arnoldi process from checkpoint.', this_module, this_procedure)
+      else
+         kstart = 1 ; niter = 0 ; krst = 1
+         H = zero_cdp
+         if (present(x0)) then
+            call copy(Xwrk(1), x0)
+            x0_norm = x0%norm(); call Xwrk(1)%scal(one_cdp/x0_norm)
+         else
+            call Xwrk(1)%rand(.true.)
+         endif
+      endif
+
+      ! Ritz eigenpairs computation.
       krylovschur: do while (conv < nev)
 
          arnoldi_factorization: do k = kstart, kdim_
@@ -618,6 +693,19 @@ contains
          ! Krylov-Schur restarting procedure.
          krst  = krst + 1
          call krylov_schur(kstart, Xwrk, H, median_selector, work=Kwrk) ; kstart = kstart + 1
+         if (present(checkpoint)) then
+            call checkpoint%save(Xwrk(:kstart), H, kstart, niter, krst, request_stop)
+            if (request_stop) then
+               info = -niter
+               deallocate(eigvals)
+               nullify(Xwrk, Kwrk)
+               if (.not. present(work)) then
+                  call free_basis(wloc) ; deallocate(wloc)
+               endif
+               if (time_lightkrylov()) call timer%stop(this_procedure)
+               return
+            endif
+         endif
 
       end do krylovschur
 

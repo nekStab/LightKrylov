@@ -22,6 +22,16 @@ module TestIterativeSolvers
     character(len=*), parameter, private :: this_module      = 'LK_TSolvers'
     character(len=*), parameter, private :: this_module_long = 'LightKrylov_TestIterativeSolvers'
     integer, parameter :: n = 128
+    character(len=*), parameter :: checkpoint_file = 'eigs_checkpoint_test.dat'
+
+    type, extends(eigs_checkpoint_rdp) :: file_checkpoint_rdp
+        logical :: load_enabled = .false.
+        logical :: save_enabled = .true.
+        logical :: stop_after_save = .true.
+    contains
+        procedure :: save => save_file_checkpoint_rdp
+        procedure :: load => load_file_checkpoint_rdp
+    end type file_checkpoint_rdp
 
     public :: collect_eig_rsp_testsuite
     public :: collect_svd_rsp_testsuite
@@ -60,6 +70,7 @@ contains
                     ]
         return
     end subroutine collect_eig_rsp_testsuite
+
 
    subroutine test_ks_evp_rsp(error)
         ! Error type.
@@ -293,9 +304,133 @@ contains
                     new_unittest("Eigs computation", test_evp_rdp), &
                     new_unittest("Sym. eigs computation", test_sym_evp_rdp), &
                     new_unittest("KS eigs computation", test_ks_evp_rdp) &
+                    , new_unittest("Eigs checkpoint resume", test_eigs_checkpoint_rdp) &
                     ]
         return
     end subroutine collect_eig_rdp_testsuite
+
+    subroutine test_eigs_checkpoint_rdp(error)
+        type(error_type), allocatable, intent(out) :: error
+        character(len=*), parameter :: this_test = 'test_eigs_checkpoint_rdp'
+        type(file_checkpoint_rdp) :: checkpoint
+        type(linop_rdp) :: A, Acold
+        type(vector_rdp) :: x0
+        type(vector_rdp) :: X(2), Xcold(2)
+        type(vector_rdp), allocatable :: work(:)
+        complex(dp), allocatable :: eigvals(:), eigvals_cold(:)
+        real(dp), allocatable :: residuals(:), residuals_cold(:)
+        real(dp) :: err, err_vec, rho
+        real(dp), parameter :: theta = 0.35_dp
+        integer, parameter :: kdim_checkpoint = 8
+        integer :: i, info, matvecs_before, matvecs_resume, matvecs_cold
+        character(len=256) :: msg
+
+        A%data = 0.0_dp
+        do i = 1, test_size, 2
+            rho = exp(-real(i-1,dp)/7.0_dp)
+            A%data(i,i) = rho*cos(theta)
+            A%data(i,i+1) = -rho*sin(theta)
+            A%data(i+1,i) = rho*sin(theta)
+            A%data(i+1,i+1) = rho*cos(theta)
+        enddo
+        Acold%data = A%data
+        x0%data = 1.0_dp
+
+        call eigs(A, X, eigvals, residuals, info, x0=x0, kdim=kdim_checkpoint, tolerance=1.0e-10_dp, &
+                  write_intermediate=.false., checkpoint=checkpoint)
+        call check(error, info < 0)
+        call check_test(error, this_test, info='stopped after first restart')
+
+        matvecs_before = A%get_counter(.false.)
+        call check(error, matvecs_before == kdim_checkpoint)
+        call check_test(error, this_test, info='first restart at kdim')
+        checkpoint%load_enabled = .true.
+        checkpoint%save_enabled = .false.
+        allocate(work(eigs_work_size(size(X), kdim_checkpoint)))
+        call init_like_basis(work, X(1))
+        do i = 1, size(work)
+            call random_number(work(i)%data)
+        enddo
+        call eigs(A, X, eigvals, residuals, info, kdim=kdim_checkpoint, tolerance=1.0e-10_dp, &
+                  write_intermediate=.false., work=work, checkpoint=checkpoint)
+        matvecs_resume = A%get_counter(.false.) - matvecs_before
+        call eigs(Acold, Xcold, eigvals_cold, residuals_cold, info, x0=x0, kdim=kdim_checkpoint, &
+                  tolerance=1.0e-10_dp, write_intermediate=.false.)
+        matvecs_cold = Acold%get_counter(.false.)
+
+        err = maxval(abs(eigvals - eigvals_cold))
+        call check(error, abs(aimag(eigvals(1))) > 0.1_dp .and. &
+                         abs(eigvals(1)-conjg(eigvals(2))) < 1.0e-12_dp)
+        call check_test(error, this_test, info='complex conjugate pair')
+        call get_err_str(msg, 'max err: ', err)
+        call check(error, err < 1.0e-12_dp)
+        call check_test(error, this_test, info='resumed eigenvalues', context=msg)
+        err_vec = 0.0_dp
+        do i = 1, size(X)
+            err_vec = max(err_vec, maxval(abs(X(i)%data-Xcold(i)%data)))
+        enddo
+        call get_err_str(msg, 'max err: ', err_vec)
+        call check(error, err_vec < 1.0e-12_dp)
+        call check_test(error, this_test, info='resumed eigenvectors', context=msg)
+        call check(error, matvecs_resume < matvecs_cold)
+        call check_test(error, this_test, info='matvecs saved')
+        write(output_unit,'(A,I0,A,I0,A,ES12.4)') 'eigs resume matvecs: ', matvecs_resume, &
+                    ', cold matvecs: ', matvecs_cold, ', max eigenvalue error: ', err
+        write(output_unit,'(A,ES12.4)') 'eigs resume max eigenvector error: ', err_vec
+
+    end subroutine test_eigs_checkpoint_rdp
+
+    subroutine save_file_checkpoint_rdp(self, basis, H, kstart, niter, krst, request_stop)
+        class(file_checkpoint_rdp), intent(inout) :: self
+        class(abstract_vector_rdp), intent(in) :: basis(:)
+        real(dp), intent(in) :: H(:, :)
+        integer, intent(in) :: kstart, niter, krst
+        logical, intent(out) :: request_stop
+        integer :: unit, j
+
+        request_stop = .false.
+        if (.not. self%save_enabled) return
+        open(newunit=unit, file=checkpoint_file, status='replace', access='stream', form='unformatted')
+        write(unit) kstart, niter, krst, size(H,1), size(H,2)
+        write(unit) H
+        do j = 1, size(basis)
+            select type (vec => basis(j))
+            type is (vector_rdp)
+                write(unit) vec%data
+            end select
+        enddo
+        close(unit)
+        request_stop = self%stop_after_save
+    end subroutine save_file_checkpoint_rdp
+
+    subroutine load_file_checkpoint_rdp(self, basis, H, kstart, niter, krst, loaded)
+        class(file_checkpoint_rdp), intent(inout) :: self
+        class(abstract_vector_rdp), intent(inout) :: basis(:)
+        real(dp), intent(inout) :: H(:, :)
+        integer, intent(out) :: kstart, niter, krst
+        logical, intent(out) :: loaded
+        integer :: unit, j, nrow, ncol
+
+        do j = 1, size(basis)
+            if (basis(j)%norm() > 0.0_dp) error stop 'Nonzero eigs workspace before load.'
+        enddo
+        kstart = 0 ; niter = -1 ; krst = 0
+        loaded = .false.
+        if (.not. self%load_enabled) return
+        inquire(file=checkpoint_file, exist=loaded)
+        if (.not. loaded) return
+        open(newunit=unit, file=checkpoint_file, status='old', access='stream', form='unformatted')
+        read(unit) kstart, niter, krst, nrow, ncol
+        if (nrow /= size(H,1) .or. ncol /= size(H,2)) error stop 'Incompatible eigs checkpoint.'
+        read(unit) H
+        do j = 1, kstart
+            select type (vec => basis(j))
+            type is (vector_rdp)
+                read(unit) vec%data
+            end select
+        enddo
+        close(unit, status='delete')
+    end subroutine load_file_checkpoint_rdp
 
    subroutine test_ks_evp_rdp(error)
         ! Error type.
@@ -533,6 +668,7 @@ contains
         return
     end subroutine collect_eig_csp_testsuite
 
+
    subroutine test_ks_evp_csp(error)
         ! Error type.
         type(error_type), allocatable, intent(out) :: error
@@ -729,6 +865,7 @@ contains
                     ]
         return
     end subroutine collect_eig_cdp_testsuite
+
 
    subroutine test_ks_evp_cdp(error)
         ! Error type.

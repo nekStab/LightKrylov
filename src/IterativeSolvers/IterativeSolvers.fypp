@@ -863,6 +863,39 @@ module LightKrylov_IterativeSolvers
         #:endfor
     end interface
 
+   #:for kind, type in RC_KINDS_TYPES
+   type, abstract, public :: eigs_checkpoint_${type[0]}$${kind}$
+      !! User-defined storage for an `eigs` Krylov-Schur checkpoint. `save` receives
+      !! `basis(:kstart)`, all of `H`, and `kstart`, `niter`, `krst`. `load` must
+      !! restore them and reject a checkpoint with the wrong `H` shape.
+   contains
+      procedure(eigs_save_${type[0]}$${kind}$), deferred :: save
+      procedure(eigs_load_${type[0]}$${kind}$), deferred :: load
+   end type eigs_checkpoint_${type[0]}$${kind}$
+   #:endfor
+
+   abstract interface
+      #:for kind, type in RC_KINDS_TYPES
+      subroutine eigs_save_${type[0]}$${kind}$(self, basis, H, kstart, niter, krst, request_stop)
+         import eigs_checkpoint_${type[0]}$${kind}$, abstract_vector_${type[0]}$${kind}$, ${kind}$
+         class(eigs_checkpoint_${type[0]}$${kind}$), intent(inout) :: self
+         class(abstract_vector_${type[0]}$${kind}$), intent(in) :: basis(:)
+         ${type}$, intent(in) :: H(:, :)
+         integer, intent(in) :: kstart, niter, krst
+         logical, intent(out) :: request_stop
+      end subroutine eigs_save_${type[0]}$${kind}$
+
+      subroutine eigs_load_${type[0]}$${kind}$(self, basis, H, kstart, niter, krst, loaded)
+         import eigs_checkpoint_${type[0]}$${kind}$, abstract_vector_${type[0]}$${kind}$, ${kind}$
+         class(eigs_checkpoint_${type[0]}$${kind}$), intent(inout) :: self
+         class(abstract_vector_${type[0]}$${kind}$), intent(inout) :: basis(:)
+         ${type}$, intent(inout) :: H(:, :)
+         integer, intent(out) :: kstart, niter, krst
+         logical, intent(out) :: loaded
+      end subroutine eigs_load_${type[0]}$${kind}$
+      #:endfor
+   end interface
+
     interface eigs
         !!  ### Description
         !!
@@ -892,7 +925,8 @@ module LightKrylov_IterativeSolvers
         !!  ### Syntax
         !!
         !!  ```fortran
-        !!      call eigs(A, X, eigvals, residuals, info [, x0] [, kdim] [,tolerance] [, transpose] [, work])
+        !!      call eigs(A, X, eigvals, residuals, info [, x0] [, kdim] [,tolerance] [, transpose] [, work] &
+        !!                [, checkpoint])
         !!  ```
         !!
         !!  ### Arguments
@@ -912,7 +946,9 @@ module LightKrylov_IterativeSolvers
         !!  - `residuals`   :   Rank-1 array of `real` numbers. On exit, it contains the residuals
         !!              associated with each eigenpairs. It is an `intent(out)` argument.
         !!
-        !!  - `info`    :   `integer` Information flag.
+        !!  - `info`    :   `integer` Information flag. If `checkpoint%save` requests a stop,
+        !!              `info` is the negative number of Arnoldi steps. Check it before calling
+        !!              `check_info`; `eigvals` and `residuals` are unallocated and `X` is unchanged.
         !!
         !!  - `x0` (*optional*)   :   `abstract_vector`, optional starting vector to generate the Krylov 
         !!              subspace. It is an optional intent(in) argument.
@@ -935,8 +971,17 @@ module LightKrylov_IterativeSolvers
         !!  - `work` (*optional*) :     Workspace (optional) of at least `eigs_work_size(nev, kdim)` 
         !!              vectors, allocated by the caller. It is an optional `intent(inout)` argument.
         !!
+        !!  - `checkpoint` (*optional*) : User-defined checkpoint hook. `load` is called before
+        !!              Arnoldi; `save` is called after each Krylov-Schur restart. The hook owns
+        !!              vector I/O and may request a stop before the next Arnoldi step. `x0` is
+        !!              ignored when a checkpoint is loaded. The caller must check that `nev`,
+        !!              `kdim`, `transpose` and the operator match the saved run; `eigs` does not
+        !!              check these. The caller must also discard a checkpoint after convergence
+        !!              to avoid loading it again. Under MPI, `loaded` and `request_stop` must
+        !!              agree on all ranks.
+        !!
       #:for kind, type in RC_KINDS_TYPES
-      module subroutine eigs_${type[0]}$${kind}$(A, X, eigvals, residuals, info, x0, kdim, tolerance, transpose, write_intermediate, work)
+      module subroutine eigs_${type[0]}$${kind}$(A, X, eigvals, residuals, info, x0, kdim, tolerance, transpose, write_intermediate, work, checkpoint)
          implicit none(type, external)
          class(abstract_linop_${type[0]}$${kind}$), intent(inout) :: A
          !! Linear operator whose leading eigenpairs need to be computed.
@@ -961,6 +1006,8 @@ module LightKrylov_IterativeSolvers
          class(abstract_vector_${type[0]}$${kind}$), optional, intent(inout), target :: work(:)
          !! Workspace (optional) of at least `eigs_work_size(nev, kdim)` vectors, allocated by the caller.
          !! It is shaped with `init_like` and its content is undefined on exit; it is never freed here.
+         class(eigs_checkpoint_${type[0]}$${kind}$), optional, intent(inout) :: checkpoint
+         !! Optional checkpoint hook; storage and vector I/O belong to the caller.
       end subroutine eigs_${type[0]}$${kind}$
 
       #:endfor
