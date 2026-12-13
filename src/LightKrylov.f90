@@ -180,7 +180,8 @@ module LightKrylov
     public :: kexpm_workspace_csp
     public :: kexpm_workspace_cdp
 
-    ! Timer exports
+    ! Timer/Logger exports
+    public :: lk_debug_level, lk_information_level, lk_warning_level, lk_error_level, lk_none_level, lk_all_level
     public :: lightkrylov_timer
     public :: abstract_watch
     public :: lk_timer
