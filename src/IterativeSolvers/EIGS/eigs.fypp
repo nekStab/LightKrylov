@@ -122,9 +122,14 @@ contains
                enddo
                #:endif
 
-               ! Check convergence.
+               ! Check convergence of the nev leading Ritz values only, sorted as in the post-process.
                niter = niter + 1
-               conv = count(residuals_wrk(:k) < tol)
+               block
+               integer :: indices(kdim_)
+               real(${kind}$) :: abs_eigvals(kdim_)
+               abs_eigvals = abs(eigvals_wrk) ; call sort_index(abs_eigvals, indices, reverse=.true.)
+               conv = count(residuals_wrk(indices(:min(k, nev))) < tol)
+               end block
                write(msg,'(I0,A,I0,A,I0,A)') conv, '/', nev, ' eigenvalues converged after ', niter, &
                            & ' steps of the Arnoldi process.'
                call log_information(msg, this_module, this_procedure)
