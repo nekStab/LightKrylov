@@ -143,6 +143,10 @@ module LightKrylov
     public :: abstract_linear_solver_csp
     public :: abstract_linear_solver_cdp
     public :: eigs, eighs, save_eigenspectrum
+    public :: eigs_checkpoint_rsp
+    public :: eigs_checkpoint_rdp
+    public :: eigs_checkpoint_csp
+    public :: eigs_checkpoint_cdp
     public :: svds
     public :: gmres
     public :: gmres_rsp
