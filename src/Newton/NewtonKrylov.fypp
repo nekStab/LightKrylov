@@ -520,7 +520,7 @@ contains
             ! compute new trial solutions
             do j = 2, 3
                 call copy(X, Xin)
-                call X%axpby(one_${type[0]}$${kind}$, increment, alpha(j))
+                call X%axpby(alpha(j), increment, one_${type[0]}$${kind}$)
                 call sys%eval(X, residual, tol)
                 res(j) = residual%norm()
             end do
@@ -539,7 +539,7 @@ contains
                 ! new point --> a2, r2
                 alpha(2) = alpha(1) + step * invphi2
                 call copy(X, Xin)
-                call X%axpby(one_${type[0]}$${kind}$, increment, alpha(2))
+                call X%axpby(alpha(2), increment, one_${type[0]}$${kind}$)
                 call sys%eval(X, residual, tol)
                 res(2) = residual%norm()
                 else
@@ -552,7 +552,7 @@ contains
                 ! new point --> a3, r3
                 alpha(3) = alpha(1) + step * invphi
                 call copy(X, Xin)
-                call X%axpby(one_${type[0]}$${kind}$, increment, alpha(3))
+                call X%axpby(alpha(3), increment, one_${type[0]}$${kind}$)
                 call sys%eval(X, residual, tol)
                 res(3) = residual%norm()
                 end if
@@ -567,7 +567,7 @@ contains
             write(msg,'(A,F6.4)') 'Optimal damping: alpha= ', alpha(idx(1))
             call log_information(msg, this_module, this_procedure)
             call copy(X, Xin)
-            call X%axpby(one_${type[0]}$${kind}$, increment, alpha(idx(1)))
+            call X%axpby(alpha(idx(1)), increment, one_${type[0]}$${kind}$)
         else
             write(msg,'(A)') 'Full Newton step reduces the residual. Skip bisection.'
             call log_information(msg, this_module, this_procedure)
