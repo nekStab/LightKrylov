@@ -44,6 +44,7 @@ module LightKrylov_ExpmLib
     #:for kind, type in RC_KINDS_TYPES
     public :: krylov_exptA_${type[0]}$${kind}$
     #:endfor
+    public :: kexpm_work_size
 
     !-----------------------------------------------------------
     !-----     Options and metadata for `kexpm_substep`     -----
@@ -144,8 +145,8 @@ module LightKrylov_ExpmLib
             import abstract_vector_${type[0]}$${kind}$
             import abstract_linop_${type[0]}$${kind}$
             implicit none(type, external)
-            class(abstract_vector_${type[0]}$${kind}$), intent(out) :: vec_out
-            !! Solution vector.
+            class(abstract_vector_${type[0]}$${kind}$), intent(inout) :: vec_out
+            !! Solution vector. Allocated by the caller; its content is overwritten.
             class(abstract_linop_${type[0]}$${kind}$), intent(inout) :: A
             !! Linear operator to be exponentiated.
             class(abstract_vector_${type[0]}$${kind}$), intent(in) :: vec_in
@@ -175,7 +176,8 @@ module LightKrylov_ExpmLib
         !!
         !!  ### Arguments
         !!
-        !!  - `c`   :   Output vector (or vectors). It is an `intent(out)` argument.
+        !!  - `c`   :   Output vector (or vectors), allocated by the caller. Its content is
+        !!              overwritten. It is an `intent(inout)` argument.
         !!
         !!  - `A`   :   Linear operator to be exponentiated. It is an `intent(inout)` argument.
         !!
@@ -309,6 +311,19 @@ module LightKrylov_ExpmLib
     end interface
 
 contains
+
+    pure integer function kexpm_work_size(kdim, blksize) result(nwork)
+        !! Number of vectors required in the `X` argument of `kexpm`: `p*(kdim + 1)`,
+        !! with `p = size(B)` (1 for a single vector) and `kdim` block-Arnoldi steps.
+        integer, optional, intent(in) :: kdim
+        !! Maximum dimension of the Krylov subspace (default 100, as in `kexpm`).
+        integer, optional, intent(in) :: blksize
+        !! Number of input vectors, i.e. `size(B)` for the block variant (default 1).
+        integer :: k, p
+        k = optval(kdim, 100) ; p = optval(blksize, 1)
+        nwork = p*(k + 1)
+    end function kexpm_work_size
+
     #:for kind, type in RC_KINDS_TYPES
     !-------------------------------------------------------------------
     !-----     Public driver : single vector, fixed time horizon     -----
@@ -338,7 +353,7 @@ contains
         type(kexpm_workspace_${type[0]}$${kind}$), optional, intent(inout) :: work
         !! Optional reusable workspace (basis, H, E): no allocation after the first call.
 
-        ! ----- Internal variables -----
+        ! internal
         character(len=*), parameter :: this_procedure = 'kexpm_vec_${type[0]}$${kind}$'
         type(kexpm_workspace_${type[0]}$${kind}$) :: wloc
         integer :: nsteps
@@ -387,9 +402,12 @@ contains
         integer, intent(in) :: nvec
         type(kexpm_workspace_${type[0]}$${kind}$), intent(inout) :: work
         class(abstract_vector_${type[0]}$${kind}$), optional, intent(inout) :: X(:)
+        ! internal
+        character(len=*), parameter :: this_procedure = 'kexpm_vec_dispatch_${type[0]}$${kind}$'
 
         call ensure_dense_${type[0]}$${kind}$(work, nvec)
         if (present(X)) then
+            call prepare_workspace(X, nvec, b, this_module, this_procedure)
             call kexpm_vec_kernel_${type[0]}$${kind}$(c, A, b, tau, tol, info, transpose, X(:nvec), work%H, work%Ebuf)
         else
             call ensure_basis_${type[0]}$${kind}$(work, nvec, b)
@@ -410,8 +428,8 @@ contains
         ${type}$, intent(inout) :: H(:, :)
         ${type}$, intent(inout), target, contiguous :: Ebuf(:)
 
-        ! ----- Internal variables -----
-        character(len=*), parameter :: this_procedure = 'kexpm_vec_${type[0]}$${kind}$'
+        ! internal
+        character(len=*), parameter :: this_procedure = 'kexpm_vec_kernel_${type[0]}$${kind}$'
         real(${kind}$) :: beta, err_est
         integer :: kp, ksteps
         logical :: breakdown
@@ -477,8 +495,7 @@ contains
         !! Optional user-supplied block Krylov basis (size multiple of size(B)).
         type(kexpm_workspace_${type[0]}$${kind}$), optional, intent(inout) :: work
         !! Optional reusable workspace (basis, H, E): no allocation after the first call.
-
-        ! ----- Internal variables -----
+        ! internal
         character(len=*), parameter :: this_procedure = 'kexpm_mat_${type[0]}$${kind}$'
         type(kexpm_workspace_${type[0]}$${kind}$) :: wloc
         integer :: p, nsteps
@@ -531,9 +548,12 @@ contains
         integer, intent(in) :: nvec
         type(kexpm_workspace_${type[0]}$${kind}$), intent(inout) :: work
         class(abstract_vector_${type[0]}$${kind}$), optional, intent(inout) :: X(:)
+        ! internal
+        character(len=*), parameter :: this_procedure = 'kexpm_mat_dispatch_${type[0]}$${kind}$'
 
         call ensure_dense_${type[0]}$${kind}$(work, nvec)
         if (present(X)) then
+            call prepare_workspace(X, nvec, B(1), this_module, this_procedure)
             call kexpm_mat_kernel_${type[0]}$${kind}$(C, A, B, tau, tol, info, transpose, X(:nvec), work%H, work%Ebuf)
         else
             call ensure_basis_${type[0]}$${kind}$(work, nvec, B(1))
@@ -553,9 +573,8 @@ contains
         class(abstract_vector_${type[0]}$${kind}$), intent(inout) :: X(:)
         ${type}$, intent(inout) :: H(:, :)
         ${type}$, intent(inout), target, contiguous :: Ebuf(:)
-
-        ! ----- Internal variables -----
-        character(len=*), parameter :: this_procedure = 'kexpm_mat_${type[0]}$${kind}$'
+        ! internal
+        character(len=*), parameter :: this_procedure = 'kexpm_mat_kernel_${type[0]}$${kind}$'
         ${type}$ :: R(size(B), size(B))
         ${type}$, pointer, contiguous :: E(:, :)
         integer :: perm(size(B))
@@ -654,7 +673,7 @@ contains
         !! It uses `kexpm_substep` with default options and no warm start; call `kexpm_substep`
         !! directly with a persistent metadata object to re-use learned settings.
         implicit none(type, external)
-        class(abstract_vector_${type[0]}$${kind}$), intent(out) :: vec_out
+        class(abstract_vector_${type[0]}$${kind}$), intent(inout) :: vec_out
         !! Solution vector.
         class(abstract_linop_${type[0]}$${kind}$), intent(inout) :: A
         !! Linear operator to be exponentiated.

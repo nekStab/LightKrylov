@@ -62,6 +62,8 @@ contains
     subroutine test_vector_${type[0]}$${kind}$_norm(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_vector_${type[0]}$${kind}$_norm"
         ! Test vector.
         type(dense_vector_${type[0]}$${kind}$) :: x
         ${type}$ :: x_(n)
@@ -75,7 +77,7 @@ contains
 
         ! Check result.
         call check(error, is_close(alpha, norm(x%data, 2)))
-        call check_test(error, 'test_vector_${type[0]}$${kind}$_norm', eq='is_close(x%norm, norm(x, 2))')
+        call check_test(error, this_test, eq='is_close(x%norm, norm(x, 2))')
         
         return
     end subroutine test_vector_${type[0]}$${kind}$_norm
@@ -83,6 +85,8 @@ contains
     subroutine test_vector_${type[0]}$${kind}$_add(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_vector_${type[0]}$${kind}$_add"
 
         ! Test vectors.
         type(dense_vector_${type[0]}$${kind}$), allocatable :: x, y, z
@@ -98,7 +102,7 @@ contains
 
         ! Check correctness.
         call check(error, norm(z%data - x%data - y%data, 2) < rtol_${kind}$)
-        call check_test(error, 'test_vector_${type[0]}$${kind}$_add', eq='is_close(x%norm, norm(z - (x+y), 2))')
+        call check_test(error, this_test, eq='is_close(x%norm, norm(z - (x+y), 2))')
 
         return
     end subroutine test_vector_${type[0]}$${kind}$_add
@@ -106,6 +110,8 @@ contains
     subroutine test_vector_${type[0]}$${kind}$_sub(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_vector_${type[0]}$${kind}$_sub"
 
         ! Test vectors.
         type(dense_vector_${type[0]}$${kind}$), allocatable :: x, y, z
@@ -121,7 +127,7 @@ contains
 
         ! Check correctness.
         call check(error, norm(z%data - (x%data - y%data), 2) < rtol_${kind}$)
-        call check_test(error, 'test_vector_${type[0]}$${kind}$_sub', eq='is_close(x%norm, norm(z - (x-y), 2))')
+        call check_test(error, this_test, eq='is_close(x%norm, norm(z - (x-y), 2))')
 
         return
     end subroutine test_vector_${type[0]}$${kind}$_sub
@@ -129,6 +135,8 @@ contains
     subroutine test_vector_${type[0]}$${kind}$_dot(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_vector_${type[0]}$${kind}$_dot"
 
         ! Test vectors.
         type(dense_vector_${type[0]}$${kind}$), allocatable :: x, y
@@ -144,7 +152,7 @@ contains
 
         ! Check correctness.
         call check(error, abs(alpha - dot_product(x%data, y%data)) < rtol_${kind}$)
-        call check_test(error, 'test_vector_${type[0]}$${kind}$_dot', eq='abs(x%dot(y) - dot_product(x, y))')
+        call check_test(error, this_test, eq='abs(x%dot(y) - dot_product(x, y))')
 
         return
     end subroutine test_vector_${type[0]}$${kind}$_dot
@@ -152,6 +160,8 @@ contains
     subroutine test_vector_${type[0]}$${kind}$_scal(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_vector_${type[0]}$${kind}$_scal"
 
         ! Test vector.
         type(dense_vector_${type[0]}$${kind}$), allocatable :: x, y
@@ -173,13 +183,15 @@ contains
 
         ! Check correctness.
         call check(error, norm(x%data - alpha*y%data, 2) < rtol_${kind}$)
-        call check_test(error, 'test_vector_${type[0]}$${kind}$_scal', eq='norm(x - alpha*y, 2)')
+        call check_test(error, this_test, eq='norm(x - alpha*y, 2)')
 
         return
     end subroutine test_vector_${type[0]}$${kind}$_scal
 
     subroutine test_vector_axioms_${type[0]}$${kind}$(error)
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_vector_axioms_${type[0]}$${kind}$"
         type(dense_vector_${type[0]}$${kind}$) :: x
         ${type}$ :: x_(n)
         logical :: success
@@ -187,21 +199,25 @@ contains
         x_ = 0.0_${kind}$ ; x = dense_vector(x_)
         success = verify_vector_axioms(x)
         call check(error, success .eqv. .true.)
-        call check_test(error, 'test_vector_axioms_${type[0]}$${kind}$', eq='Vector space axioms')
+        call check_test(error, this_test, eq='Vector space axioms')
     end subroutine test_vector_axioms_${type[0]}$${kind}$
 
     subroutine test_vector_${type[0]}$${kind}$_get_size(error)
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_vector_${type[0]}$${kind}$_get_size"
         type(dense_vector_${type[0]}$${kind}$) :: x
         ${type}$ :: x_(n)
         ! Initialize vector.
         x_ = 0.0_${kind}$ ; x = dense_vector(x_)
         call check(error, x%get_size() == n)
-        call check_test(error, 'test_vector_${type[0]}$${kind}$_get_size', eq='x%get_size() == n')
+        call check_test(error, this_test, eq='x%get_size() == n')
     end subroutine test_vector_${type[0]}$${kind}$_get_size
 
    subroutine test_vector_${type[0]}$${kind}$_chsgn(error)
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_vector_${type[0]}$${kind}$_chsgn"
         type(dense_vector_${type[0]}$${kind}$) :: x, y
         ${type}$ :: x_(n)
         x = dense_vector(x_) ; call x%rand()
@@ -209,11 +225,13 @@ contains
         call x%chsgn()
         call y%scal(-one_${type[0]}$${kind}$)
         call check(error, norm(x%data - y%data, 2) < rtol_${kind}$)
-        call check_test(error, 'test_vector_${type[0]}$${kind}$_chsgn', eq='norm(x - (-y))')
+        call check_test(error, this_test, eq='norm(x - (-y))')
     end subroutine test_vector_${type[0]}$${kind}$_chsgn
 
     subroutine test_linear_combination_vector_${type[0]}$${kind}$(error)
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_linear_combination_vector_${type[0]}$${kind}$"
         type(dense_vector_${type[0]}$${kind}$), allocatable :: X(:)
         class(abstract_vector_${type[0]}$${kind}$), allocatable :: y
         ${type}$ :: x_(n), v(5)
@@ -231,6 +249,7 @@ contains
         #:else
         call random_number(v)
         #:endif
+        allocate(y, mold=X(1))
         call linear_combination(y, X, v)
         block
             ${type}$ :: expected(n)
@@ -243,11 +262,13 @@ contains
             call check(error, norm(y%data - expected, 2) < rtol_${kind}$)
             end select
         end block
-        call check_test(error, 'test_linear_combination_vector_${type[0]}$${kind}$', eq='y = Xv')
+        call check_test(error, this_test, eq='y = Xv')
     end subroutine test_linear_combination_vector_${type[0]}$${kind}$
 
     subroutine test_linear_combination_matrix_${type[0]}$${kind}$(error)
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_linear_combination_matrix_${type[0]}$${kind}$"
         type(dense_vector_${type[0]}$${kind}$), allocatable :: X(:)
         class(abstract_vector_${type[0]}$${kind}$), allocatable :: Y(:)
         ${type}$ :: x_(n)
@@ -266,6 +287,7 @@ contains
         #:else
         call random_number(B)
         #:endif
+        allocate(Y(m), mold=X(1))
         call linear_combination(Y, X, B)
         block
             ${type}$ :: expected(n, m)
@@ -281,11 +303,13 @@ contains
                            norm(Y(m)%data - expected(:,m), 2) < rtol_${kind}$)
             end select
         end block
-        call check_test(error, 'test_linear_combination_matrix_${type[0]}$${kind}$', eq='Y = XB')
+        call check_test(error, this_test, eq='Y = XB')
     end subroutine test_linear_combination_matrix_${type[0]}$${kind}$
 
     subroutine test_gram_${type[0]}$${kind}$(error)
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_gram_${type[0]}$${kind}$"
         type(dense_vector_${type[0]}$${kind}$), allocatable :: X(:)
         ${type}$ :: x_(n)
         ${type}$, allocatable :: G(:,:)
@@ -302,11 +326,13 @@ contains
         allocate(G(k, k), source=zero_${type[0]}$${kind}$)
         G = Gram(X)
         call check(error, norm(G - eye(k, mold=1.0_${kind}$), 2) < rtol_${kind}$)
-        call check_test(error, 'test_gram_${type[0]}$${kind}$', eq='Gram(X) = I')
+        call check_test(error, this_test, eq='Gram(X) = I')
     end subroutine test_gram_${type[0]}$${kind}$
 
     subroutine test_innerprod_vector_${type[0]}$${kind}$(error)
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_innerprod_vector_${type[0]}$${kind}$"
         type(dense_vector_${type[0]}$${kind}$), allocatable :: X(:), y
         ${type}$ :: x_(n)
         ${type}$, allocatable :: v(:)
@@ -328,11 +354,13 @@ contains
             end do
             call check(error, norm(v - expected, 2) < rtol_${kind}$)
         end block
-        call check_test(error, 'test_innerprod_vector_${type[0]}$${kind}$', eq='v = X.dot(y)')
+        call check_test(error, this_test, eq='v = X.dot(y)')
     end subroutine test_innerprod_vector_${type[0]}$${kind}$
 
     subroutine test_innerprod_matrix_${type[0]}$${kind}$(error)
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_innerprod_matrix_${type[0]}$${kind}$"
         type(dense_vector_${type[0]}$${kind}$), allocatable :: X(:), Y(:)
         ${type}$ :: x_(n)
         ${type}$, allocatable :: M(:,:)
@@ -358,11 +386,13 @@ contains
             end do
             call check(error, norm(M - expected, 2) < rtol_${kind}$)
         end block
-        call check_test(error, 'test_innerprod_matrix_${type[0]}$${kind}$', eq='M = X.dot(Y)')
+        call check_test(error, this_test, eq='M = X.dot(Y)')
     end subroutine test_innerprod_matrix_${type[0]}$${kind}$
 
     subroutine test_axpby_basis_${type[0]}$${kind}$(error)
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_axpby_basis_${type[0]}$${kind}$"
         type(dense_vector_${type[0]}$${kind}$), allocatable :: X(:), Y(:), Y_orig(:)
         ${type}$ :: x_(n), alpha, beta
         integer :: k, i
@@ -391,11 +421,13 @@ contains
             call Y_orig(i)%axpby(alpha, X(i), beta)
         end do
         call check(error, norm(Y(1)%data - Y_orig(1)%data, 2) < rtol_${kind}$)
-        call check_test(error, 'test_axpby_basis_${type[0]}$${kind}$', eq='Y = alpha*X + beta*Y')
+        call check_test(error, this_test, eq='Y = alpha*X + beta*Y')
     end subroutine test_axpby_basis_${type[0]}$${kind}$
 
     subroutine test_zero_basis_${type[0]}$${kind}$(error)
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_zero_basis_${type[0]}$${kind}$"
         type(dense_vector_${type[0]}$${kind}$), allocatable :: X(:)
         ${type}$ :: x_(n)
         integer :: k, i
@@ -408,11 +440,13 @@ contains
         end do
         call zero_basis(X)
         call check(error, norm(X(1)%data, 2) <= atol_${kind}$)
-        call check_test(error, 'test_zero_basis_${type[0]}$${kind}$', eq='X == 0')
+        call check_test(error, this_test, eq='X == 0')
     end subroutine test_zero_basis_${type[0]}$${kind}$
 
     subroutine test_copy_basis_${type[0]}$${kind}$(error)
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_copy_basis_${type[0]}$${kind}$"
         type(dense_vector_${type[0]}$${kind}$), allocatable :: X(:), Y(:)
         ${type}$ :: x_(n)
         integer :: k, i
@@ -426,11 +460,13 @@ contains
         end do
         call copy(Y, X)
         call check(error, norm(X(1)%data - Y(1)%data, 2) < rtol_${kind}$)
-        call check_test(error, 'test_copy_basis_${type[0]}$${kind}$', eq='Y == X')
+        call check_test(error, this_test, eq='Y == X')
     end subroutine test_copy_basis_${type[0]}$${kind}$
 
     subroutine test_rand_basis_${type[0]}$${kind}$(error)
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_rand_basis_${type[0]}$${kind}$"
         type(dense_vector_${type[0]}$${kind}$), allocatable :: X(:)
         ${type}$ :: x_(n)
         integer :: k, i
@@ -447,11 +483,11 @@ contains
         call X(1)%rand()
         var2 = sum(abs(X(2)%data))
         call check(error, abs(var1 - var2) > 0.0_${kind}$ .or. abs(var1) > 0.0_${kind}$)
-        call check_test(error, 'test_rand_basis_${type[0]}$${kind}$', eq='rand vectors')
+        call check_test(error, this_test, eq='rand vectors')
         ! Test with normalization
         call rand_basis(X, ifnorm=.true.)
         call check(error, abs(X(1)%norm() - 1.0_${kind}$) < rtol_${kind}$)
-        call check_test(error, 'test_rand_basis_${type[0]}$${kind}$', eq='norm == 1')
+        call check_test(error, this_test, eq='norm == 1')
     end subroutine test_rand_basis_${type[0]}$${kind}$
     #:endfor
 

@@ -55,8 +55,10 @@ contains
     !--------------------------------------------------
 
     module procedure eighs_rsp
-        class(abstract_vector_rsp), allocatable :: Xwrk(:)
-        ! Krylov subspace.
+        class(abstract_vector_rsp), allocatable, target :: wloc(:)
+        class(abstract_vector_rsp), pointer :: Xwrk(:)
+        ! Krylov subspace (points into `work` or into `wloc`).
+        integer :: nwork
         integer :: kdim_
         ! Krylov subspace dimension.
         real(sp), allocatable :: T(:, :)
@@ -82,11 +84,19 @@ contains
         nev = size(X)
         kdim_   = optval(kdim, 4*nev)
         tol     = optval(tolerance, rtol_sp)
-        outpost = optval(write_intermediate, .false.)
+        outpost = optval(write_intermediate, .true.)
 
-        ! Allocate working variables.
-        allocate(Xwrk(kdim_+1), mold=X(1), stat=iostat, errmsg=msg)
-        call check_allocation(iostat, msg, this_module, this_procedure)
+        ! Workspace: user-provided, or allocated here and released at exit.
+        nwork = eighs_work_size(nev, kdim_)
+        if (present(work)) then
+            call prepare_workspace(work, nwork, X(1), this_module, this_procedure)
+            Xwrk => work(1:nwork)
+        else
+            allocate(wloc(nwork), mold=X(1), stat=iostat, errmsg=msg)
+            call check_allocation(iostat, msg, this_module, this_procedure)
+            call init_like_basis(wloc, X(1))
+            Xwrk => wloc
+        endif
         call zero_basis(Xwrk)
         if (present(x0)) then
             call copy(Xwrk(1), x0)
@@ -143,19 +153,26 @@ contains
 
         ! Construct eigenvectors.
         k = min(k, kdim_)
+        call zero_basis(X)
         do i = 1, nev
-            call X(i)%zero()
             do j = 1, k
                 call X(i)%axpby(eigvecs_wrk(j, i), Xwrk(j), one_rsp)
             enddo
         enddo
         info = k
+
+        ! Cleanup
+        if (.not. present(work)) call free_basis(wloc)
+        nullify(Xwrk)
+        
         if (time_lightkrylov()) call timer%stop(this_procedure)
     end procedure eighs_rsp
 
     module procedure eighs_rdp
-        class(abstract_vector_rdp), allocatable :: Xwrk(:)
-        ! Krylov subspace.
+        class(abstract_vector_rdp), allocatable, target :: wloc(:)
+        class(abstract_vector_rdp), pointer :: Xwrk(:)
+        ! Krylov subspace (points into `work` or into `wloc`).
+        integer :: nwork
         integer :: kdim_
         ! Krylov subspace dimension.
         real(dp), allocatable :: T(:, :)
@@ -181,11 +198,19 @@ contains
         nev = size(X)
         kdim_   = optval(kdim, 4*nev)
         tol     = optval(tolerance, rtol_dp)
-        outpost = optval(write_intermediate, .false.)
+        outpost = optval(write_intermediate, .true.)
 
-        ! Allocate working variables.
-        allocate(Xwrk(kdim_+1), mold=X(1), stat=iostat, errmsg=msg)
-        call check_allocation(iostat, msg, this_module, this_procedure)
+        ! Workspace: user-provided, or allocated here and released at exit.
+        nwork = eighs_work_size(nev, kdim_)
+        if (present(work)) then
+            call prepare_workspace(work, nwork, X(1), this_module, this_procedure)
+            Xwrk => work(1:nwork)
+        else
+            allocate(wloc(nwork), mold=X(1), stat=iostat, errmsg=msg)
+            call check_allocation(iostat, msg, this_module, this_procedure)
+            call init_like_basis(wloc, X(1))
+            Xwrk => wloc
+        endif
         call zero_basis(Xwrk)
         if (present(x0)) then
             call copy(Xwrk(1), x0)
@@ -242,19 +267,26 @@ contains
 
         ! Construct eigenvectors.
         k = min(k, kdim_)
+        call zero_basis(X)
         do i = 1, nev
-            call X(i)%zero()
             do j = 1, k
                 call X(i)%axpby(eigvecs_wrk(j, i), Xwrk(j), one_rdp)
             enddo
         enddo
         info = k
+
+        ! Cleanup
+        if (.not. present(work)) call free_basis(wloc)
+        nullify(Xwrk)
+        
         if (time_lightkrylov()) call timer%stop(this_procedure)
     end procedure eighs_rdp
 
     module procedure eighs_csp
-        class(abstract_vector_csp), allocatable :: Xwrk(:)
-        ! Krylov subspace.
+        class(abstract_vector_csp), allocatable, target :: wloc(:)
+        class(abstract_vector_csp), pointer :: Xwrk(:)
+        ! Krylov subspace (points into `work` or into `wloc`).
+        integer :: nwork
         integer :: kdim_
         ! Krylov subspace dimension.
         complex(sp), allocatable :: T(:, :)
@@ -280,11 +312,19 @@ contains
         nev = size(X)
         kdim_   = optval(kdim, 4*nev)
         tol     = optval(tolerance, rtol_sp)
-        outpost = optval(write_intermediate, .false.)
+        outpost = optval(write_intermediate, .true.)
 
-        ! Allocate working variables.
-        allocate(Xwrk(kdim_+1), mold=X(1), stat=iostat, errmsg=msg)
-        call check_allocation(iostat, msg, this_module, this_procedure)
+        ! Workspace: user-provided, or allocated here and released at exit.
+        nwork = eighs_work_size(nev, kdim_)
+        if (present(work)) then
+            call prepare_workspace(work, nwork, X(1), this_module, this_procedure)
+            Xwrk => work(1:nwork)
+        else
+            allocate(wloc(nwork), mold=X(1), stat=iostat, errmsg=msg)
+            call check_allocation(iostat, msg, this_module, this_procedure)
+            call init_like_basis(wloc, X(1))
+            Xwrk => wloc
+        endif
         call zero_basis(Xwrk)
         if (present(x0)) then
             call copy(Xwrk(1), x0)
@@ -341,19 +381,26 @@ contains
 
         ! Construct eigenvectors.
         k = min(k, kdim_)
+        call zero_basis(X)
         do i = 1, nev
-            call X(i)%zero()
             do j = 1, k
                 call X(i)%axpby(eigvecs_wrk(j, i), Xwrk(j), one_csp)
             enddo
         enddo
         info = k
+
+        ! Cleanup
+        if (.not. present(work)) call free_basis(wloc)
+        nullify(Xwrk)
+        
         if (time_lightkrylov()) call timer%stop(this_procedure)
     end procedure eighs_csp
 
     module procedure eighs_cdp
-        class(abstract_vector_cdp), allocatable :: Xwrk(:)
-        ! Krylov subspace.
+        class(abstract_vector_cdp), allocatable, target :: wloc(:)
+        class(abstract_vector_cdp), pointer :: Xwrk(:)
+        ! Krylov subspace (points into `work` or into `wloc`).
+        integer :: nwork
         integer :: kdim_
         ! Krylov subspace dimension.
         complex(dp), allocatable :: T(:, :)
@@ -379,11 +426,19 @@ contains
         nev = size(X)
         kdim_   = optval(kdim, 4*nev)
         tol     = optval(tolerance, rtol_dp)
-        outpost = optval(write_intermediate, .false.)
+        outpost = optval(write_intermediate, .true.)
 
-        ! Allocate working variables.
-        allocate(Xwrk(kdim_+1), mold=X(1), stat=iostat, errmsg=msg)
-        call check_allocation(iostat, msg, this_module, this_procedure)
+        ! Workspace: user-provided, or allocated here and released at exit.
+        nwork = eighs_work_size(nev, kdim_)
+        if (present(work)) then
+            call prepare_workspace(work, nwork, X(1), this_module, this_procedure)
+            Xwrk => work(1:nwork)
+        else
+            allocate(wloc(nwork), mold=X(1), stat=iostat, errmsg=msg)
+            call check_allocation(iostat, msg, this_module, this_procedure)
+            call init_like_basis(wloc, X(1))
+            Xwrk => wloc
+        endif
         call zero_basis(Xwrk)
         if (present(x0)) then
             call copy(Xwrk(1), x0)
@@ -440,13 +495,18 @@ contains
 
         ! Construct eigenvectors.
         k = min(k, kdim_)
+        call zero_basis(X)
         do i = 1, nev
-            call X(i)%zero()
             do j = 1, k
                 call X(i)%axpby(eigvecs_wrk(j, i), Xwrk(j), one_cdp)
             enddo
         enddo
         info = k
+
+        ! Cleanup
+        if (.not. present(work)) call free_basis(wloc)
+        nullify(Xwrk)
+        
         if (time_lightkrylov()) call timer%stop(this_procedure)
     end procedure eighs_cdp
 

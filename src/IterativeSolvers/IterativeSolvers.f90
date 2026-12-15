@@ -47,6 +47,8 @@ module LightKrylov_IterativeSolvers
     public :: eigs
     public :: eighs
     public :: svds
+    public :: gmres_work_size, fgmres_work_size, cg_work_size
+    public :: eigs_work_size, eighs_work_size, svds_work_size
     public :: gmres
     public :: gmres_rsp
     public :: gmres_rdp
@@ -165,7 +167,7 @@ module LightKrylov_IterativeSolvers
     !--------------------------------------------------------
 
     abstract interface
-        subroutine abstract_linear_solver_rsp(A, b, x, info, rtol, atol, preconditioner, options, transpose, meta)
+        subroutine abstract_linear_solver_rsp(A, b, x, info, rtol, atol, preconditioner, options, transpose, meta, work)
             !! Abstract interface to use a user-defined linear solver in `LightKrylov`.
             import abstract_linop_rsp, abstract_vector_rsp, abstract_opts, abstract_metadata, abstract_precond_rsp, sp
             implicit none(type, external)
@@ -189,9 +191,12 @@ module LightKrylov_IterativeSolvers
             !! Determine whether \(\mathbf{A}\) (`.false.`) or \(\mathbf{A}^T\) (`.true.`) is being used.
             class(abstract_metadata), optional, intent(out) :: meta
             !! Metadata.
+            class(abstract_vector_rsp), optional, intent(inout), target :: work(:)
+            !! Workspace (optional), allocated by the caller. Solvers that do not need one may ignore it.
+            !! For the solvers provided by `LightKrylov`, see `gmres_work_size` and `fgmres_work_size`.
         end subroutine abstract_linear_solver_rsp
 
-        subroutine abstract_linear_solver_rdp(A, b, x, info, rtol, atol, preconditioner, options, transpose, meta)
+        subroutine abstract_linear_solver_rdp(A, b, x, info, rtol, atol, preconditioner, options, transpose, meta, work)
             !! Abstract interface to use a user-defined linear solver in `LightKrylov`.
             import abstract_linop_rdp, abstract_vector_rdp, abstract_opts, abstract_metadata, abstract_precond_rdp, dp
             implicit none(type, external)
@@ -215,9 +220,12 @@ module LightKrylov_IterativeSolvers
             !! Determine whether \(\mathbf{A}\) (`.false.`) or \(\mathbf{A}^T\) (`.true.`) is being used.
             class(abstract_metadata), optional, intent(out) :: meta
             !! Metadata.
+            class(abstract_vector_rdp), optional, intent(inout), target :: work(:)
+            !! Workspace (optional), allocated by the caller. Solvers that do not need one may ignore it.
+            !! For the solvers provided by `LightKrylov`, see `gmres_work_size` and `fgmres_work_size`.
         end subroutine abstract_linear_solver_rdp
 
-        subroutine abstract_linear_solver_csp(A, b, x, info, rtol, atol, preconditioner, options, transpose, meta)
+        subroutine abstract_linear_solver_csp(A, b, x, info, rtol, atol, preconditioner, options, transpose, meta, work)
             !! Abstract interface to use a user-defined linear solver in `LightKrylov`.
             import abstract_linop_csp, abstract_vector_csp, abstract_opts, abstract_metadata, abstract_precond_csp, sp
             implicit none(type, external)
@@ -241,9 +249,12 @@ module LightKrylov_IterativeSolvers
             !! Determine whether \(\mathbf{A}\) (`.false.`) or \(\mathbf{A}^T\) (`.true.`) is being used.
             class(abstract_metadata), optional, intent(out) :: meta
             !! Metadata.
+            class(abstract_vector_csp), optional, intent(inout), target :: work(:)
+            !! Workspace (optional), allocated by the caller. Solvers that do not need one may ignore it.
+            !! For the solvers provided by `LightKrylov`, see `gmres_work_size` and `fgmres_work_size`.
         end subroutine abstract_linear_solver_csp
 
-        subroutine abstract_linear_solver_cdp(A, b, x, info, rtol, atol, preconditioner, options, transpose, meta)
+        subroutine abstract_linear_solver_cdp(A, b, x, info, rtol, atol, preconditioner, options, transpose, meta, work)
             !! Abstract interface to use a user-defined linear solver in `LightKrylov`.
             import abstract_linop_cdp, abstract_vector_cdp, abstract_opts, abstract_metadata, abstract_precond_cdp, dp
             implicit none(type, external)
@@ -267,6 +278,9 @@ module LightKrylov_IterativeSolvers
             !! Determine whether \(\mathbf{A}\) (`.false.`) or \(\mathbf{A}^T\) (`.true.`) is being used.
             class(abstract_metadata), optional, intent(out) :: meta
             !! Metadata.
+            class(abstract_vector_cdp), optional, intent(inout), target :: work(:)
+            !! Workspace (optional), allocated by the caller. Solvers that do not need one may ignore it.
+            !! For the solvers provided by `LightKrylov`, see `gmres_work_size` and `fgmres_work_size`.
         end subroutine abstract_linear_solver_cdp
 
     end interface
@@ -394,7 +408,7 @@ module LightKrylov_IterativeSolvers
         !!  ### Syntax
         !!
         !!  ```fortran
-        !!      call gmres(A, b, x, info [, rtol] [, atol] [, preconditioner] [, options] [, transpose])
+        !!      call gmres(A, b, x, info [, rtol] [, atol] [, preconditioner] [, options] [, transpose] [, meta] [, work])
         !!  ```
         !!
         !!  ### Arguments
@@ -418,18 +432,23 @@ module LightKrylov_IterativeSolvers
         !!  - `atol` (optional) :   `real` absolute tolerance for the solver.
         !!
         !!  - `preconditioner` (optional)   :   Right preconditioner used to solve the system. It needs
-        !!                                      to be consistent with the `abstract_preconditioner` interface.
-        !!                                      It is an optional `intent(in)` argument.
+        !!              to be consistent with the `abstract_preconditioner` interface.
+        !!              It is an optional `intent(in)` argument.
         !!
         !!  - `options` (optional)  :   Container for the gmres options given by the `gmres_opts` type.
-        !!                              It is an optional `intent(in)` argument.
+        !!              It is an optional `intent(in)` argument.
         !!
-        !!  - `transpose` (optional):   `logical` flag controlling whether \( Ax = b\) or \( A^H x = b \) is being solved.
+        !!  - `transpose` (optional):   `logical` flag controlling whether \( Ax = b\) or \( A^H x = b \) 
+        !!              is being solved.
         !!
         !!  - `meta` (optional) :   Container for the gmres metadata. It needs to be of type `gmres_metadata`.
+        !!
+        !!  - `work` (optional) :   Caller-provided workspace of at least `gmres_work_size(kdim)` vectors. 
+        !!              It is shaped with `init_like`, its content is undefined on exit, and it is
+        !!              never freed by the solver. If absent, the solver allocates it internally.
 
         ! --- Interface for GMRES with Abstract Linops and Abstract Vectors ---
-        module subroutine gmres_rsp(A, b, x, info, rtol, atol, preconditioner, options, transpose, meta)
+        module subroutine gmres_rsp(A, b, x, info, rtol, atol, preconditioner, options, transpose, meta, work)
             implicit none(type, external)
             class(abstract_linop_rsp), intent(inout) :: A
             !! Linear operator to be inverted.
@@ -451,6 +470,9 @@ module LightKrylov_IterativeSolvers
             !! Whether \(\mathbf{A}\) or \(\mathbf{A}^H\) is being used.
             class(abstract_metadata), optional, intent(out) :: meta
             !! Metadata.
+            class(abstract_vector_rsp), optional, intent(inout), target :: work(:)
+            !! Workspace (optional) of at least `gmres_work_size(kdim)` vectors, allocated by the caller.
+            !! It is shaped with `init_like` and its content is undefined on exit; it is never freed here.
         end subroutine gmres_rsp
 
         module subroutine dense_gmres_rsp(A, b, x, info, rtol, atol, preconditioner, options, transpose, meta)
@@ -477,7 +499,7 @@ module LightKrylov_IterativeSolvers
             !! Metadata.
         end subroutine dense_gmres_rsp
 
-        module subroutine gmres_rdp(A, b, x, info, rtol, atol, preconditioner, options, transpose, meta)
+        module subroutine gmres_rdp(A, b, x, info, rtol, atol, preconditioner, options, transpose, meta, work)
             implicit none(type, external)
             class(abstract_linop_rdp), intent(inout) :: A
             !! Linear operator to be inverted.
@@ -499,6 +521,9 @@ module LightKrylov_IterativeSolvers
             !! Whether \(\mathbf{A}\) or \(\mathbf{A}^H\) is being used.
             class(abstract_metadata), optional, intent(out) :: meta
             !! Metadata.
+            class(abstract_vector_rdp), optional, intent(inout), target :: work(:)
+            !! Workspace (optional) of at least `gmres_work_size(kdim)` vectors, allocated by the caller.
+            !! It is shaped with `init_like` and its content is undefined on exit; it is never freed here.
         end subroutine gmres_rdp
 
         module subroutine dense_gmres_rdp(A, b, x, info, rtol, atol, preconditioner, options, transpose, meta)
@@ -525,7 +550,7 @@ module LightKrylov_IterativeSolvers
             !! Metadata.
         end subroutine dense_gmres_rdp
 
-        module subroutine gmres_csp(A, b, x, info, rtol, atol, preconditioner, options, transpose, meta)
+        module subroutine gmres_csp(A, b, x, info, rtol, atol, preconditioner, options, transpose, meta, work)
             implicit none(type, external)
             class(abstract_linop_csp), intent(inout) :: A
             !! Linear operator to be inverted.
@@ -547,6 +572,9 @@ module LightKrylov_IterativeSolvers
             !! Whether \(\mathbf{A}\) or \(\mathbf{A}^H\) is being used.
             class(abstract_metadata), optional, intent(out) :: meta
             !! Metadata.
+            class(abstract_vector_csp), optional, intent(inout), target :: work(:)
+            !! Workspace (optional) of at least `gmres_work_size(kdim)` vectors, allocated by the caller.
+            !! It is shaped with `init_like` and its content is undefined on exit; it is never freed here.
         end subroutine gmres_csp
 
         module subroutine dense_gmres_csp(A, b, x, info, rtol, atol, preconditioner, options, transpose, meta)
@@ -573,7 +601,7 @@ module LightKrylov_IterativeSolvers
             !! Metadata.
         end subroutine dense_gmres_csp
 
-        module subroutine gmres_cdp(A, b, x, info, rtol, atol, preconditioner, options, transpose, meta)
+        module subroutine gmres_cdp(A, b, x, info, rtol, atol, preconditioner, options, transpose, meta, work)
             implicit none(type, external)
             class(abstract_linop_cdp), intent(inout) :: A
             !! Linear operator to be inverted.
@@ -595,6 +623,9 @@ module LightKrylov_IterativeSolvers
             !! Whether \(\mathbf{A}\) or \(\mathbf{A}^H\) is being used.
             class(abstract_metadata), optional, intent(out) :: meta
             !! Metadata.
+            class(abstract_vector_cdp), optional, intent(inout), target :: work(:)
+            !! Workspace (optional) of at least `gmres_work_size(kdim)` vectors, allocated by the caller.
+            !! It is shaped with `init_like` and its content is undefined on exit; it is never freed here.
         end subroutine gmres_cdp
 
         module subroutine dense_gmres_cdp(A, b, x, info, rtol, atol, preconditioner, options, transpose, meta)
@@ -746,7 +777,7 @@ module LightKrylov_IterativeSolvers
         !!  ### Syntax
         !!
         !!  ```fortran
-        !!      call fgmres(A, b, x, info [, rtol] [, atol] [, preconditioner] [, options] [, transpose])
+        !!      call fgmres(A, b, x, info [, rtol] [, atol] [, preconditioner] [, options] [, transpose] [, meta] [, work])
         !!  ```
         !!
         !!  ### Arguments
@@ -769,16 +800,20 @@ module LightKrylov_IterativeSolvers
         !!
         !!  - `atol` (optional) :   `real` absolute tolerance for the solver.
         !!
-        !!  - `preconditioner` (optional)   :   Right preconditioner used to solve the system. It needs to be
-        !!                                      consistent with the `abstract_preconditioner` interface.
-        !!                                      It is an optional `intent(in)` argument.
+        !!  - `preconditioner` (optional)   :   Right preconditioner used to solve the system. It needs 
+        !!               to be consistent with the `abstract_preconditioner` interface.
+        !!               It is an optional `intent(in)` argument.
         !!
         !!  - `options` (optional)  :   Container for the gmres options given by the `gmres_opts` type.
-        !!                              It is an optional `intent(in)` argument.
+        !!               It is an optional `intent(in)` argument.
         !!
-        !!  - `transpose` (optional):   `logical` flag controlling whether \( Ax = b\) or
-        !!                              \( A^H x = b \) is being solved.
-        module subroutine fgmres_rsp(A, b, x, info, rtol, atol, preconditioner, options, transpose, meta)
+        !!  - `transpose` (optional):   `logical` flag controlling whether \( Ax = b\) or \( A^H x = b \)
+        !!               is being solved.
+        !!
+        !!  - `work` (optional) :   Caller-provided workspace of at least `fgmres_work_size(kdim)` vectors. 
+        !!               It is shaped with `init_like`, its content is undefined on exit, and it is
+        !!               never freed by the solver. If absent, the solver allocates it internally.
+        module subroutine fgmres_rsp(A, b, x, info, rtol, atol, preconditioner, options, transpose, meta, work)
             implicit none(type, external)
             class(abstract_linop_rsp), intent(inout) :: A
             !! Linear operator to be inverted.
@@ -800,6 +835,9 @@ module LightKrylov_IterativeSolvers
             !! Whether \(\mathbf{A}\) or \(\mathbf{A}^H\) is being used.
             class(abstract_metadata), optional, intent(out) :: meta
             !! Metadata.
+            class(abstract_vector_rsp), optional, intent(inout), target :: work(:)
+            !! Workspace (optional) of at least `fgmres_work_size(kdim)` vectors, allocated by the caller.
+            !! It is shaped with `init_like` and its content is undefined on exit; it is never freed here.
         end subroutine fgmres_rsp
 
         module subroutine dense_fgmres_rsp(A, b, x, info, rtol, atol, preconditioner, options, transpose, meta)
@@ -826,7 +864,7 @@ module LightKrylov_IterativeSolvers
             !! Metadata.
         end subroutine dense_fgmres_rsp
 
-        module subroutine fgmres_rdp(A, b, x, info, rtol, atol, preconditioner, options, transpose, meta)
+        module subroutine fgmres_rdp(A, b, x, info, rtol, atol, preconditioner, options, transpose, meta, work)
             implicit none(type, external)
             class(abstract_linop_rdp), intent(inout) :: A
             !! Linear operator to be inverted.
@@ -848,6 +886,9 @@ module LightKrylov_IterativeSolvers
             !! Whether \(\mathbf{A}\) or \(\mathbf{A}^H\) is being used.
             class(abstract_metadata), optional, intent(out) :: meta
             !! Metadata.
+            class(abstract_vector_rdp), optional, intent(inout), target :: work(:)
+            !! Workspace (optional) of at least `fgmres_work_size(kdim)` vectors, allocated by the caller.
+            !! It is shaped with `init_like` and its content is undefined on exit; it is never freed here.
         end subroutine fgmres_rdp
 
         module subroutine dense_fgmres_rdp(A, b, x, info, rtol, atol, preconditioner, options, transpose, meta)
@@ -874,7 +915,7 @@ module LightKrylov_IterativeSolvers
             !! Metadata.
         end subroutine dense_fgmres_rdp
 
-        module subroutine fgmres_csp(A, b, x, info, rtol, atol, preconditioner, options, transpose, meta)
+        module subroutine fgmres_csp(A, b, x, info, rtol, atol, preconditioner, options, transpose, meta, work)
             implicit none(type, external)
             class(abstract_linop_csp), intent(inout) :: A
             !! Linear operator to be inverted.
@@ -896,6 +937,9 @@ module LightKrylov_IterativeSolvers
             !! Whether \(\mathbf{A}\) or \(\mathbf{A}^H\) is being used.
             class(abstract_metadata), optional, intent(out) :: meta
             !! Metadata.
+            class(abstract_vector_csp), optional, intent(inout), target :: work(:)
+            !! Workspace (optional) of at least `fgmres_work_size(kdim)` vectors, allocated by the caller.
+            !! It is shaped with `init_like` and its content is undefined on exit; it is never freed here.
         end subroutine fgmres_csp
 
         module subroutine dense_fgmres_csp(A, b, x, info, rtol, atol, preconditioner, options, transpose, meta)
@@ -922,7 +966,7 @@ module LightKrylov_IterativeSolvers
             !! Metadata.
         end subroutine dense_fgmres_csp
 
-        module subroutine fgmres_cdp(A, b, x, info, rtol, atol, preconditioner, options, transpose, meta)
+        module subroutine fgmres_cdp(A, b, x, info, rtol, atol, preconditioner, options, transpose, meta, work)
             implicit none(type, external)
             class(abstract_linop_cdp), intent(inout) :: A
             !! Linear operator to be inverted.
@@ -944,6 +988,9 @@ module LightKrylov_IterativeSolvers
             !! Whether \(\mathbf{A}\) or \(\mathbf{A}^H\) is being used.
             class(abstract_metadata), optional, intent(out) :: meta
             !! Metadata.
+            class(abstract_vector_cdp), optional, intent(inout), target :: work(:)
+            !! Workspace (optional) of at least `fgmres_work_size(kdim)` vectors, allocated by the caller.
+            !! It is shaped with `init_like` and its content is undefined on exit; it is never freed here.
         end subroutine fgmres_cdp
 
         module subroutine dense_fgmres_cdp(A, b, x, info, rtol, atol, preconditioner, options, transpose, meta)
@@ -1078,7 +1125,7 @@ module LightKrylov_IterativeSolvers
         !!  ### Syntax
         !!
         !!  ```fortran
-        !!      call cg(A, b, x, info [, rtol] [, atol] [, preconditioner] [, options])
+        !!      call cg(A, b, x, info [, rtol] [, atol] [, preconditioner] [, options] [, meta] [, work])
         !!  ```
         !!
         !!  ### Arguments
@@ -1102,12 +1149,15 @@ module LightKrylov_IterativeSolvers
         !!  - `atol` (optional) :   `real` absolute tolerance for the solver.
         !!
         !!  - `preconditioner` (optional)   :   Right preconditioner used to solve the system. It needs to be
-        !!                                      consistent with the `abstract_preconditioner` interface.
-        !!                                      It is an optional `intent(in)` argument.
+        !!               consistent with the `abstract_preconditioner` interface.
+        !!               It is an optional `intent(in)` argument.
         !!
-        !!  - `options` (optional)  :   Container for the gmres options given by the `cg_opts` type.
-        !!                              It is an optional `intent(in)` argument.
-        module subroutine cg_rsp(A, b, x, info, rtol, atol, preconditioner, options, meta)
+        !!  - `options` (optional)  :   Container for the cg options given by the `cg_opts` type.
+        !!               It is an optional `intent(in)` argument.
+        !!
+        !!  - `work` (*optional*) :   Workspace of at least `cg_work_size()` vectors, allocated by the 
+        !!               caller. Shaped with `init_like`; content undefined on exit; never freed.
+        module subroutine cg_rsp(A, b, x, info, rtol, atol, preconditioner, options, meta, work)
             implicit none(type, external)
             class(abstract_sym_linop_rsp), intent(inout) :: A
             !! Linear operator to be inverted.
@@ -1122,14 +1172,17 @@ module LightKrylov_IterativeSolvers
             real(sp), optional, intent(in) :: atol
             !! Absolute solver tolerance
             class(abstract_precond_rsp), optional, intent(inout) :: preconditioner
-            !! Preconditioner (not yet supported).
+            !! Preconditioner.
             type(cg_sp_opts), optional, intent(in) :: options
             !! Options for the conjugate gradient solver.
             class(abstract_metadata), optional, intent(out) :: meta
             !! Metadata.
+            class(abstract_vector_rsp), optional, intent(inout), target :: work(:)
+            !! Workspace (optional) of at least `cg_work_size()` vectors, allocated by the caller.
+            !! It is shaped with `init_like` and its content is undefined on exit; it is never freed here.
         end subroutine cg_rsp
 
-        module subroutine cg_rdp(A, b, x, info, rtol, atol, preconditioner, options, meta)
+        module subroutine cg_rdp(A, b, x, info, rtol, atol, preconditioner, options, meta, work)
             implicit none(type, external)
             class(abstract_sym_linop_rdp), intent(inout) :: A
             !! Linear operator to be inverted.
@@ -1144,14 +1197,17 @@ module LightKrylov_IterativeSolvers
             real(dp), optional, intent(in) :: atol
             !! Absolute solver tolerance
             class(abstract_precond_rdp), optional, intent(inout) :: preconditioner
-            !! Preconditioner (not yet supported).
+            !! Preconditioner.
             type(cg_dp_opts), optional, intent(in) :: options
             !! Options for the conjugate gradient solver.
             class(abstract_metadata), optional, intent(out) :: meta
             !! Metadata.
+            class(abstract_vector_rdp), optional, intent(inout), target :: work(:)
+            !! Workspace (optional) of at least `cg_work_size()` vectors, allocated by the caller.
+            !! It is shaped with `init_like` and its content is undefined on exit; it is never freed here.
         end subroutine cg_rdp
 
-        module subroutine cg_csp(A, b, x, info, rtol, atol, preconditioner, options, meta)
+        module subroutine cg_csp(A, b, x, info, rtol, atol, preconditioner, options, meta, work)
             implicit none(type, external)
             class(abstract_hermitian_linop_csp), intent(inout) :: A
             !! Linear operator to be inverted.
@@ -1166,14 +1222,17 @@ module LightKrylov_IterativeSolvers
             real(sp), optional, intent(in) :: atol
             !! Absolute solver tolerance
             class(abstract_precond_csp), optional, intent(inout) :: preconditioner
-            !! Preconditioner (not yet supported).
+            !! Preconditioner.
             type(cg_sp_opts), optional, intent(in) :: options
             !! Options for the conjugate gradient solver.
             class(abstract_metadata), optional, intent(out) :: meta
             !! Metadata.
+            class(abstract_vector_csp), optional, intent(inout), target :: work(:)
+            !! Workspace (optional) of at least `cg_work_size()` vectors, allocated by the caller.
+            !! It is shaped with `init_like` and its content is undefined on exit; it is never freed here.
         end subroutine cg_csp
 
-        module subroutine cg_cdp(A, b, x, info, rtol, atol, preconditioner, options, meta)
+        module subroutine cg_cdp(A, b, x, info, rtol, atol, preconditioner, options, meta, work)
             implicit none(type, external)
             class(abstract_hermitian_linop_cdp), intent(inout) :: A
             !! Linear operator to be inverted.
@@ -1188,11 +1247,14 @@ module LightKrylov_IterativeSolvers
             real(dp), optional, intent(in) :: atol
             !! Absolute solver tolerance
             class(abstract_precond_cdp), optional, intent(inout) :: preconditioner
-            !! Preconditioner (not yet supported).
+            !! Preconditioner.
             type(cg_dp_opts), optional, intent(in) :: options
             !! Options for the conjugate gradient solver.
             class(abstract_metadata), optional, intent(out) :: meta
             !! Metadata.
+            class(abstract_vector_cdp), optional, intent(inout), target :: work(:)
+            !! Workspace (optional) of at least `cg_work_size()` vectors, allocated by the caller.
+            !! It is shaped with `init_like` and its content is undefined on exit; it is never freed here.
         end subroutine cg_cdp
 
     end interface
@@ -1233,50 +1295,66 @@ module LightKrylov_IterativeSolvers
         !!  ### Syntax
         !!
         !!  ```fortran
-        !!      call svds(A, U, S, V, residuals, info [, kdim] [,tolerance])
+        !!      call svds(A, U, S, V, residuals, info [, u0] [, kdim] [,tolerance] [, uwork] [, vwork])
         !!  ```
         !!
         !!  ### Arguments
         !!
-        !!  - `A`   :   Linear operator derived from `abstract_sym_linop_rsp`, `abstract_sym_linop_rdp`,
-        !!              `abstract_hermitian_linop_csp` or `abstract_hermitian_linop_cdp` whose leading
+        !!  - `A`   :   Linear operator derived from `abstract_linop_rsp`, `abstract_linop_rdp`,
+        !!              `abstract_linop_csp` or `abstract_linop_cdp` whose leading
         !!              eigenpairs need to be computed. It is an `intent(inout)` argument.
         !!
         !!  - `U`   :   Array of `abstract_vectors` with the same type and kind as `A`. On exit, it
         !!              contains the left singular vectors of `A`. Note that the dimension of `U` fixes
         !!              the number of eigenpairs computed. It is an `intent(out)` argument.
+        !!              Note that the user needs to allocate, size and manage `U`.
         !!
         !!  - `S`   :   Rank-1 array of `real` numbers. On exit, it contains the leading
-        !!              singular values of `A`. It is an `intent(out)` argument.
+        !!              singular values of `A`. It is an `intent(inout)` argument.
+        !!              Note that the user needs to allocate, size and manage `S`.
         !!
         !!  - `V`   :   Array of `abstract_vectors` with the same type and kind as `A`. On exit, it
-        !!              contains the left singular vectors of `A`. Note that the dimension of `U` fixes
-        !!              the number of eigenpairs computed. It is an `intent(out)` argument.
+        !!              contains the right singular vectors of `A`. Note that the dimension of `U` fixes
+        !!              the number of eigenpairs computed. It is an `intent(inout)` argument.
+        !!              Note that the user needs to allocate, size and manage `V'.
         !!
         !!  - `residuals`   :   Rank-1 array of `real` numbers. On exit, it contains the residuals
-        !!                      associated with each singular triplet. It is an `intent(out)` argument.
+        !!              associated with each singular triplet. It is an `intent(out)` argument.
         !!
         !!  - `info`    :   `integer` Information flag.
         !!
-        !!  - `kdim` (*optional*)   :   `integer`, maximum dimension of the Krylov subspace used to
-        !!                              approximate the leading singular triplets. It is an optional
-        !!                              `intent(in)` argument. By default, `kdim = 4*size(X)`.
+        !!  - `u0` (*optional*)   :   `abstract_vector`, optional starting vector to generate the Krylov 
+        !!              subspace. It is an optional intent(in) argument.
         !!
-        !!  - `tolerance` (*optional*)  :   `real` tolerance below which a triplet is considered as being converged. It is an
-        !!                                  optional `intent(in)` argument. By default, tolerance = rtol_sp` or `tolerance = rtol_dp`.
+        !!  - `kdim` (*optional*)   :   `integer`, maximum dimension of the Krylov subspace used to
+        !!              approximate the leading singular triplets. It is an optional `intent(in)` argument.
+        !!              By default, `kdim = 4*size(U)`.
+        !!
+        !!  - `tolerance` (*optional*)  :   `real` tolerance below which a triplet is considered as being  
+        !!              converged. It is an optional `intent(in)` argument.
+        !!              By default, tolerance = rtol_sp` or `tolerance = rtol_dp`.
+        !!
+        !!  - `write_intermediate` (*optional*) :   `logical` flag determining whether the intermediate 
+        !!              singular values are written to file during the iteration. 
+        !!              It is an optional `intent(in)` argument.
+        !!
+        !!  - `uwork`, `vwork` (*optional*) :   Workspaces in the spaces of `U` and `V`, each of at least
+        !!              `svds_work_size(nsv, kdim)` vectors. Same rules as `work` in `eigs`.
+        !!              They are optional `intent(inout)` arguments.
+        !!
         !!  @note
         !!  This implementation does not currently include an automatic restarting procedure
         !!  such as `krylov_schur` for `eigs`. This is work in progress.
         !!  @endnote
-        module subroutine svds_rsp(A, U, S, V, residuals, info, u0, kdim, tolerance, write_intermediate)
+        module subroutine svds_rsp(A, U, S, V, residuals, info, u0, kdim, tolerance, write_intermediate, uwork, vwork)
             implicit none(type, external)
             class(abstract_linop_rsp), intent(inout) :: A
             !! Linear operator whose leading singular triplets need to be computed.
-            class(abstract_vector_rsp), intent(out) :: U(:)
+            class(abstract_vector_rsp), intent(inout) :: U(:)
             !! Leading left singular vectors.
             real(sp), allocatable, intent(out) :: S(:)
             !! Leading singular values.
-            class(abstract_vector_rsp), intent(out) :: V(:)
+            class(abstract_vector_rsp), intent(inout) :: V(:)
             !! Leading right singular vectors.
             real(sp), allocatable, intent(out) :: residuals(:)
             !! Residuals associated to each Ritz eigenpair.
@@ -1284,22 +1362,26 @@ module LightKrylov_IterativeSolvers
             !! Information flag.
             class(abstract_vector_rsp), optional, intent(in) :: u0
             integer, optional, intent(in) :: kdim
-            !! Desired number of eigenpairs.
+            !! Maximum number of vectors in the Krylov subspace.
             real(sp), optional, intent(in) :: tolerance
             !! Tolerance.
             logical, optional, intent(in) :: write_intermediate
             !! Write intermediate eigenvalues to file during iteration?
+            class(abstract_vector_rsp), optional, intent(inout), target :: uwork(:)
+            !! Workspace (optional) in the space of `U`, of at least `svds_work_size(nsv, kdim)` vectors.
+            class(abstract_vector_rsp), optional, intent(inout), target :: vwork(:)
+            !! Workspace (optional) in the space of `V`, of at least `svds_work_size(nsv, kdim)` vectors.
         end subroutine svds_rsp
 
-        module subroutine svds_rdp(A, U, S, V, residuals, info, u0, kdim, tolerance, write_intermediate)
+        module subroutine svds_rdp(A, U, S, V, residuals, info, u0, kdim, tolerance, write_intermediate, uwork, vwork)
             implicit none(type, external)
             class(abstract_linop_rdp), intent(inout) :: A
             !! Linear operator whose leading singular triplets need to be computed.
-            class(abstract_vector_rdp), intent(out) :: U(:)
+            class(abstract_vector_rdp), intent(inout) :: U(:)
             !! Leading left singular vectors.
             real(dp), allocatable, intent(out) :: S(:)
             !! Leading singular values.
-            class(abstract_vector_rdp), intent(out) :: V(:)
+            class(abstract_vector_rdp), intent(inout) :: V(:)
             !! Leading right singular vectors.
             real(dp), allocatable, intent(out) :: residuals(:)
             !! Residuals associated to each Ritz eigenpair.
@@ -1307,22 +1389,26 @@ module LightKrylov_IterativeSolvers
             !! Information flag.
             class(abstract_vector_rdp), optional, intent(in) :: u0
             integer, optional, intent(in) :: kdim
-            !! Desired number of eigenpairs.
+            !! Maximum number of vectors in the Krylov subspace.
             real(dp), optional, intent(in) :: tolerance
             !! Tolerance.
             logical, optional, intent(in) :: write_intermediate
             !! Write intermediate eigenvalues to file during iteration?
+            class(abstract_vector_rdp), optional, intent(inout), target :: uwork(:)
+            !! Workspace (optional) in the space of `U`, of at least `svds_work_size(nsv, kdim)` vectors.
+            class(abstract_vector_rdp), optional, intent(inout), target :: vwork(:)
+            !! Workspace (optional) in the space of `V`, of at least `svds_work_size(nsv, kdim)` vectors.
         end subroutine svds_rdp
 
-        module subroutine svds_csp(A, U, S, V, residuals, info, u0, kdim, tolerance, write_intermediate)
+        module subroutine svds_csp(A, U, S, V, residuals, info, u0, kdim, tolerance, write_intermediate, uwork, vwork)
             implicit none(type, external)
             class(abstract_linop_csp), intent(inout) :: A
             !! Linear operator whose leading singular triplets need to be computed.
-            class(abstract_vector_csp), intent(out) :: U(:)
+            class(abstract_vector_csp), intent(inout) :: U(:)
             !! Leading left singular vectors.
             real(sp), allocatable, intent(out) :: S(:)
             !! Leading singular values.
-            class(abstract_vector_csp), intent(out) :: V(:)
+            class(abstract_vector_csp), intent(inout) :: V(:)
             !! Leading right singular vectors.
             real(sp), allocatable, intent(out) :: residuals(:)
             !! Residuals associated to each Ritz eigenpair.
@@ -1330,22 +1416,26 @@ module LightKrylov_IterativeSolvers
             !! Information flag.
             class(abstract_vector_csp), optional, intent(in) :: u0
             integer, optional, intent(in) :: kdim
-            !! Desired number of eigenpairs.
+            !! Maximum number of vectors in the Krylov subspace.
             real(sp), optional, intent(in) :: tolerance
             !! Tolerance.
             logical, optional, intent(in) :: write_intermediate
             !! Write intermediate eigenvalues to file during iteration?
+            class(abstract_vector_csp), optional, intent(inout), target :: uwork(:)
+            !! Workspace (optional) in the space of `U`, of at least `svds_work_size(nsv, kdim)` vectors.
+            class(abstract_vector_csp), optional, intent(inout), target :: vwork(:)
+            !! Workspace (optional) in the space of `V`, of at least `svds_work_size(nsv, kdim)` vectors.
         end subroutine svds_csp
 
-        module subroutine svds_cdp(A, U, S, V, residuals, info, u0, kdim, tolerance, write_intermediate)
+        module subroutine svds_cdp(A, U, S, V, residuals, info, u0, kdim, tolerance, write_intermediate, uwork, vwork)
             implicit none(type, external)
             class(abstract_linop_cdp), intent(inout) :: A
             !! Linear operator whose leading singular triplets need to be computed.
-            class(abstract_vector_cdp), intent(out) :: U(:)
+            class(abstract_vector_cdp), intent(inout) :: U(:)
             !! Leading left singular vectors.
             real(dp), allocatable, intent(out) :: S(:)
             !! Leading singular values.
-            class(abstract_vector_cdp), intent(out) :: V(:)
+            class(abstract_vector_cdp), intent(inout) :: V(:)
             !! Leading right singular vectors.
             real(dp), allocatable, intent(out) :: residuals(:)
             !! Residuals associated to each Ritz eigenpair.
@@ -1353,11 +1443,15 @@ module LightKrylov_IterativeSolvers
             !! Information flag.
             class(abstract_vector_cdp), optional, intent(in) :: u0
             integer, optional, intent(in) :: kdim
-            !! Desired number of eigenpairs.
+            !! Maximum number of vectors in the Krylov subspace.
             real(dp), optional, intent(in) :: tolerance
             !! Tolerance.
             logical, optional, intent(in) :: write_intermediate
             !! Write intermediate eigenvalues to file during iteration?
+            class(abstract_vector_cdp), optional, intent(inout), target :: uwork(:)
+            !! Workspace (optional) in the space of `U`, of at least `svds_work_size(nsv, kdim)` vectors.
+            class(abstract_vector_cdp), optional, intent(inout), target :: vwork(:)
+            !! Workspace (optional) in the space of `V`, of at least `svds_work_size(nsv, kdim)` vectors.
         end subroutine svds_cdp
 
     end interface
@@ -1391,7 +1485,7 @@ module LightKrylov_IterativeSolvers
         !!  ### Syntax
         !!
         !!  ```fortran
-        !!      call eighs(A, X, eigvals, residuals, info [, kdim] [,tolerance])
+        !!      call eighs(A, X, eigvals, residuals, info [, x0] [, kdim] [,tolerance] [, work])
         !!  ```
         !!
         !!  ### Arguments
@@ -1402,32 +1496,44 @@ module LightKrylov_IterativeSolvers
         !!
         !!  - `X`   :   Array of `abstract_vectors` with the same type and kind as `A`. On exit, it
         !!              contains the leading eigenvectors of `A`. Note that the dimension of `X` fixes
-        !!              the number of eigenpairs computed. It is an `intent(out)` argument.
+        !!              the number of eigenpairs computed. It is an `intent(inout)` argument.
+        !!              Note that the user needs to allocate, size and manage `X`.
         !!
         !!  - `eigvals` :   Rank-1 array of `real` numbers. On exit, it contains the leading
-        !!                  eigenvalues of `A`. It is an `intent(out)` argument.
+        !!              eigenvalues of `A`. It is an `intent(out)` argument.
         !!
         !!  - `residuals`   :   Rank-1 array of `real` numbers. On exit, it contains the residuals
-        !!                      associated with each eigenpairs. It is an `intent(out)` argument.
+        !!              associated with each eigenpairs. It is an `intent(out)` argument.
         !!
         !!  - `info`    :   `integer` Information flag.
         !!
+        !!  - `x0` (*optional*)   :   `abstract_vector`, optional starting vector to generate the Krylov
+        !!              subspace. It is an optional intent(in) argument.
+        !!
         !!  - `kdim` (*optional*)   :   `integer`, maximum dimension of the Krylov subspace used to
-        !!                              approximate the leading eigenpairs. It is an optional `intent(in)`
-        !!                              argument. By default, `kdim = 4*size(X)`.
+        !!              approximate the leading eigenpairs. It is an optional `intent(in)` argument.
+        !!              By default, `kdim = 4*size(X)`.
         !!
         !!  - `tolerance` (*optional*)  :   `real` tolerance below which an eigenpair is considered as
-        !!                                  being converged. It is an optional `intent(in)` argument. By default,
-        !!                                  `tolerance = rtol_sp` or `tolerance = rtol_dp`.
+        !!              being converged. It is an optional `intent(in)` argument.
+        !!              By default, `tolerance = rtol_sp` or `tolerance = rtol_dp`.
+        !!
+        !!  - `write_intermediate` (*optional*) :   `logical` flag determining whether the intermediate 
+        !!              eigenvalues are written to file during the iteration. 
+        !!              It is an optional `intent(in)` argument.
+        !!
+        !!  - `work` (*optional*) :     Workspace (optional) of at least `eighs_work_size(nev, kdim)` 
+        !!              vectors, allocated by the caller. It is an optional `intent(inout)` argument.
+        !!
         !!  @note
         !!  This implementation does not currently include an automatic restarting procedure
         !!  such as `krylov_schur` for `eigs`. This is work in progress.
         !!  @endnote
-        module subroutine eighs_rsp(A, X, eigvals, residuals, info, x0, kdim, tolerance, write_intermediate)
+        module subroutine eighs_rsp(A, X, eigvals, residuals, info, x0, kdim, tolerance, write_intermediate, work)
             implicit none(type, external)
             class(abstract_sym_linop_rsp), intent(inout) :: A
             !! Linear operator whose leading eigenpairs need to be computed.
-            class(abstract_vector_rsp), intent(out) :: X(:)
+            class(abstract_vector_rsp), intent(inout) :: X(:)
             !! Leading eigevectors of \( \mathbf{A} \).
             real(sp), allocatable, intent(out) :: eigvals(:)
             !! Leading eigenvalues of \( \mathbf{A} \).
@@ -1438,18 +1544,21 @@ module LightKrylov_IterativeSolvers
             class(abstract_vector_rsp), optional, intent(in) :: x0
             !! Optional starting vector to generate the Krylov subspace.
             integer, optional, intent(in) :: kdim
-            !! Desired number of eigenpairs.
+            !! Maximum number of vectors in the Krylov subspace.
             real(sp), optional, intent(in) :: tolerance
             !! Tolerance
             logical, optional, intent(in) :: write_intermediate
             !! Write intermediate eigenvalues to file during iteration?
+            class(abstract_vector_rsp), optional, intent(inout), target :: work(:)
+            !! Workspace (optional) of at least `eighs_work_size(nev, kdim)` vectors, allocated by the caller.
+            !! It is shaped with `init_like` and its content is undefined on exit; it is never freed here.
         end subroutine eighs_rsp
 
-        module subroutine eighs_rdp(A, X, eigvals, residuals, info, x0, kdim, tolerance, write_intermediate)
+        module subroutine eighs_rdp(A, X, eigvals, residuals, info, x0, kdim, tolerance, write_intermediate, work)
             implicit none(type, external)
             class(abstract_sym_linop_rdp), intent(inout) :: A
             !! Linear operator whose leading eigenpairs need to be computed.
-            class(abstract_vector_rdp), intent(out) :: X(:)
+            class(abstract_vector_rdp), intent(inout) :: X(:)
             !! Leading eigevectors of \( \mathbf{A} \).
             real(dp), allocatable, intent(out) :: eigvals(:)
             !! Leading eigenvalues of \( \mathbf{A} \).
@@ -1460,18 +1569,21 @@ module LightKrylov_IterativeSolvers
             class(abstract_vector_rdp), optional, intent(in) :: x0
             !! Optional starting vector to generate the Krylov subspace.
             integer, optional, intent(in) :: kdim
-            !! Desired number of eigenpairs.
+            !! Maximum number of vectors in the Krylov subspace.
             real(dp), optional, intent(in) :: tolerance
             !! Tolerance
             logical, optional, intent(in) :: write_intermediate
             !! Write intermediate eigenvalues to file during iteration?
+            class(abstract_vector_rdp), optional, intent(inout), target :: work(:)
+            !! Workspace (optional) of at least `eighs_work_size(nev, kdim)` vectors, allocated by the caller.
+            !! It is shaped with `init_like` and its content is undefined on exit; it is never freed here.
         end subroutine eighs_rdp
 
-        module subroutine eighs_csp(A, X, eigvals, residuals, info, x0, kdim, tolerance, write_intermediate)
+        module subroutine eighs_csp(A, X, eigvals, residuals, info, x0, kdim, tolerance, write_intermediate, work)
             implicit none(type, external)
             class(abstract_hermitian_linop_csp), intent(inout) :: A
             !! Linear operator whose leading eigenpairs need to be computed.
-            class(abstract_vector_csp), intent(out) :: X(:)
+            class(abstract_vector_csp), intent(inout) :: X(:)
             !! Leading eigevectors of \( \mathbf{A} \).
             real(sp), allocatable, intent(out) :: eigvals(:)
             !! Leading eigenvalues of \( \mathbf{A} \).
@@ -1482,18 +1594,21 @@ module LightKrylov_IterativeSolvers
             class(abstract_vector_csp), optional, intent(in) :: x0
             !! Optional starting vector to generate the Krylov subspace.
             integer, optional, intent(in) :: kdim
-            !! Desired number of eigenpairs.
+            !! Maximum number of vectors in the Krylov subspace.
             real(sp), optional, intent(in) :: tolerance
             !! Tolerance
             logical, optional, intent(in) :: write_intermediate
             !! Write intermediate eigenvalues to file during iteration?
+            class(abstract_vector_csp), optional, intent(inout), target :: work(:)
+            !! Workspace (optional) of at least `eighs_work_size(nev, kdim)` vectors, allocated by the caller.
+            !! It is shaped with `init_like` and its content is undefined on exit; it is never freed here.
         end subroutine eighs_csp
 
-        module subroutine eighs_cdp(A, X, eigvals, residuals, info, x0, kdim, tolerance, write_intermediate)
+        module subroutine eighs_cdp(A, X, eigvals, residuals, info, x0, kdim, tolerance, write_intermediate, work)
             implicit none(type, external)
             class(abstract_hermitian_linop_cdp), intent(inout) :: A
             !! Linear operator whose leading eigenpairs need to be computed.
-            class(abstract_vector_cdp), intent(out) :: X(:)
+            class(abstract_vector_cdp), intent(inout) :: X(:)
             !! Leading eigevectors of \( \mathbf{A} \).
             real(dp), allocatable, intent(out) :: eigvals(:)
             !! Leading eigenvalues of \( \mathbf{A} \).
@@ -1504,11 +1619,14 @@ module LightKrylov_IterativeSolvers
             class(abstract_vector_cdp), optional, intent(in) :: x0
             !! Optional starting vector to generate the Krylov subspace.
             integer, optional, intent(in) :: kdim
-            !! Desired number of eigenpairs.
+            !! Maximum number of vectors in the Krylov subspace.
             real(dp), optional, intent(in) :: tolerance
             !! Tolerance
             logical, optional, intent(in) :: write_intermediate
             !! Write intermediate eigenvalues to file during iteration?
+            class(abstract_vector_cdp), optional, intent(inout), target :: work(:)
+            !! Workspace (optional) of at least `eighs_work_size(nev, kdim)` vectors, allocated by the caller.
+            !! It is shaped with `init_like` and its content is undefined on exit; it is never freed here.
         end subroutine eighs_cdp
 
     end interface
@@ -1573,41 +1691,50 @@ module LightKrylov_IterativeSolvers
         !!  ### Syntax
         !!
         !!  ```fortran
-        !!      call eigs(A, X, eigvals, residuals, info [, kdim] [, select] [,tolerance] [, transpose])
+        !!      call eigs(A, X, eigvals, residuals, info [, x0] [, kdim] [,tolerance] [, transpose] [, work])
         !!  ```
         !!
         !!  ### Arguments
         !!
-        !!  - `A`   :   Linear operator derived from `abstract_sym_linop_rsp`, `abstract_sym_linop_rdp`,
-        !!              `abstract_hermitian_linop_csp` or `abstract_hermitian_linop_cdp` whose leading
+        !!  - `A`   :   Linear operator derived from `abstract_linop_rsp`, `abstract_linop_rdp`,
+        !!              `abstract_linop_csp` or `abstract_linop_cdp` whose leading
         !!              eigenpairs need to be computed. It is an `intent(inout)` argument.
         !!
         !!  - `X`   :   Array of `abstract_vectors` with the same type and kind as `A`. On exit, it
         !!              contains the leading eigenvectors of `A`. Note that the dimension of `X` fixes
-        !!              the number of eigenpairs computed. It is an `intent(out)` argument.
+        !!              the number of eigenpairs computed. It is an `intent(inout)` argument.
+        !!              Note that the user needs to allocate, size and manage `X`.
         !!
-        !!  - `eigvals` :   Rank-1 array of `real` numbers. On exit, it contains the leading
-        !!                  eigenvalues of `A`. It is an `intent(out)` argument.
+        !!  - `eigvals` :   Rank-1 array of `complex` numbers. On exit, it contains the leading
+        !!              eigenvalues of `A`. It is an `intent(out)` argument.
         !!
         !!  - `residuals`   :   Rank-1 array of `real` numbers. On exit, it contains the residuals
-        !!                      associated with each eigenpairs. It is an `intent(out)` argument.
+        !!              associated with each eigenpairs. It is an `intent(out)` argument.
         !!
         !!  - `info`    :   `integer` Information flag.
         !!
-        !!  - `kdim` (*optional*)   :   `integer`, maximum dimension of the Krylov subspace used to
-        !!                              approximate the leading eigenpairs. It is an optional `intent(in)`
-        !!                              argument. By default, `kdim = 4*size(X)`.
+        !!  - `x0` (*optional*)   :   `abstract_vector`, optional starting vector to generate the Krylov 
+        !!              subspace. It is an optional intent(in) argument.
         !!
-        !!  - `select` (*optional*) : Function to select which eigenvalues to compute.
+        !!  - `kdim` (*optional*)   :   `integer`, maximum dimension of the Krylov subspace used to
+        !!              approximate the leading eigenpairs. It is an optional `intent(in)` argument. 
+        !!              By default, `kdim = 4*size(X)`.
         !!
         !!  - `tolerance` (*optional*)  :   `real` tolerance below which an eigenpair is considered as
-        !!                                  being converged. It is an optional `intent(in)` argument.
-        !!                                  By default, `tolerance = rtol_sp` or `tolerance = rtol_dp`.
+        !!              being converged. It is an optional `intent(in)` argument.
+        !!              By default, `tolerance = rtol_sp` or `tolerance = rtol_dp`.
         !!
         !!  - `transpose` (*optional*)  :   `logical` flag determining whether the eigenvalues of \(A\)
-        !!                                  or \(A^H\) need to be computed. It is an optional `intent(in)`
-        !!                                  argument.
-      module subroutine eigs_rsp(A, X, eigvals, residuals, info, x0, kdim, tolerance, transpose, write_intermediate)
+        !!              or \(A^H\) need to be computed. It is an optional `intent(in)` argument.
+        !!
+        !!  - `write_intermediate` (*optional*) :   `logical` flag determining whether the intermediate 
+        !!              eigenvalues are written to file during the iteration. 
+        !!              It is an optional `intent(in)` argument.
+        !!
+        !!  - `work` (*optional*) :     Workspace (optional) of at least `eigs_work_size(nev, kdim)` 
+        !!              vectors, allocated by the caller. It is an optional `intent(inout)` argument.
+        !!
+      module subroutine eigs_rsp(A, X, eigvals, residuals, info, x0, kdim, tolerance, transpose, write_intermediate, work)
          implicit none(type, external)
          class(abstract_linop_rsp), intent(inout) :: A
          !! Linear operator whose leading eigenpairs need to be computed.
@@ -1629,9 +1756,12 @@ module LightKrylov_IterativeSolvers
          !! Determine whether \(\mathbf{A}\) or \(\mathbf{A}^H\) is being used.
          logical, optional, intent(in) :: write_intermediate
          !! Write intermediate eigenvalues to file during iteration?
+         class(abstract_vector_rsp), optional, intent(inout), target :: work(:)
+         !! Workspace (optional) of at least `eigs_work_size(nev, kdim)` vectors, allocated by the caller.
+         !! It is shaped with `init_like` and its content is undefined on exit; it is never freed here.
       end subroutine eigs_rsp
 
-      module subroutine eigs_rdp(A, X, eigvals, residuals, info, x0, kdim, tolerance, transpose, write_intermediate)
+      module subroutine eigs_rdp(A, X, eigvals, residuals, info, x0, kdim, tolerance, transpose, write_intermediate, work)
          implicit none(type, external)
          class(abstract_linop_rdp), intent(inout) :: A
          !! Linear operator whose leading eigenpairs need to be computed.
@@ -1653,9 +1783,12 @@ module LightKrylov_IterativeSolvers
          !! Determine whether \(\mathbf{A}\) or \(\mathbf{A}^H\) is being used.
          logical, optional, intent(in) :: write_intermediate
          !! Write intermediate eigenvalues to file during iteration?
+         class(abstract_vector_rdp), optional, intent(inout), target :: work(:)
+         !! Workspace (optional) of at least `eigs_work_size(nev, kdim)` vectors, allocated by the caller.
+         !! It is shaped with `init_like` and its content is undefined on exit; it is never freed here.
       end subroutine eigs_rdp
 
-      module subroutine eigs_csp(A, X, eigvals, residuals, info, x0, kdim, tolerance, transpose, write_intermediate)
+      module subroutine eigs_csp(A, X, eigvals, residuals, info, x0, kdim, tolerance, transpose, write_intermediate, work)
          implicit none(type, external)
          class(abstract_linop_csp), intent(inout) :: A
          !! Linear operator whose leading eigenpairs need to be computed.
@@ -1677,9 +1810,12 @@ module LightKrylov_IterativeSolvers
          !! Determine whether \(\mathbf{A}\) or \(\mathbf{A}^H\) is being used.
          logical, optional, intent(in) :: write_intermediate
          !! Write intermediate eigenvalues to file during iteration?
+         class(abstract_vector_csp), optional, intent(inout), target :: work(:)
+         !! Workspace (optional) of at least `eigs_work_size(nev, kdim)` vectors, allocated by the caller.
+         !! It is shaped with `init_like` and its content is undefined on exit; it is never freed here.
       end subroutine eigs_csp
 
-      module subroutine eigs_cdp(A, X, eigvals, residuals, info, x0, kdim, tolerance, transpose, write_intermediate)
+      module subroutine eigs_cdp(A, X, eigvals, residuals, info, x0, kdim, tolerance, transpose, write_intermediate, work)
          implicit none(type, external)
          class(abstract_linop_cdp), intent(inout) :: A
          !! Linear operator whose leading eigenpairs need to be computed.
@@ -1701,11 +1837,71 @@ module LightKrylov_IterativeSolvers
          !! Determine whether \(\mathbf{A}\) or \(\mathbf{A}^H\) is being used.
          logical, optional, intent(in) :: write_intermediate
          !! Write intermediate eigenvalues to file during iteration?
+         class(abstract_vector_cdp), optional, intent(inout), target :: work(:)
+         !! Workspace (optional) of at least `eigs_work_size(nev, kdim)` vectors, allocated by the caller.
+         !! It is shaped with `init_like` and its content is undefined on exit; it is never freed here.
       end subroutine eigs_cdp
 
    end interface
 
 contains
+
+    !------------------------------------------------
+    !-----     WORKSPACE SIZE QUERIES             -----
+    !------------------------------------------------
+
+    pure integer function gmres_work_size(kdim) result(nwork)
+        !! Number of vectors required in the `work` argument of `gmres`: `kdim + 2`
+        !! (Krylov basis of dimension `kdim + 1` and one work vector).
+        integer, optional, intent(in) :: kdim
+        !! Krylov subspace dimension, i.e. `opts%kdim` (default: the `gmres_opts` default).
+        type(gmres_dp_opts) :: defaults
+        nwork = optval(kdim, defaults%kdim) + 2
+    end function gmres_work_size
+
+    pure integer function fgmres_work_size(kdim) result(nwork)
+        !! Number of vectors required in the `work` argument of `fgmres`: `2*kdim + 2`
+        !! (Krylov basis and preconditioned basis, each of dimension `kdim + 1`).
+        integer, optional, intent(in) :: kdim
+        !! Krylov subspace dimension, i.e. `opts%kdim` (default: the `fgmres_opts` default).
+        type(fgmres_dp_opts) :: defaults
+        nwork = 2*optval(kdim, defaults%kdim) + 2
+    end function fgmres_work_size
+
+    pure integer function cg_work_size() result(nwork)
+        !! Number of vectors required in the `work` argument of `cg`: 4
+        !! (residual, search direction, its image by `A`, and preconditioned residual).
+        nwork = 4
+    end function cg_work_size
+
+    pure integer function eigs_work_size(nev, kdim) result(nwork)
+        !! Number of vectors required in the `work` argument of `eigs`: `2*kdim + 1`
+        !! (Krylov basis of dimension `kdim + 1` and `kdim` vectors for the Krylov-Schur restart).
+        integer, intent(in) :: nev
+        !! Number of requested eigenpairs, i.e. `size(X)`.
+        integer, optional, intent(in) :: kdim
+        !! Krylov subspace dimension (default `4*nev`, as in `eigs`).
+        nwork = 2*optval(kdim, 4*nev) + 1
+    end function eigs_work_size
+
+    pure integer function eighs_work_size(nev, kdim) result(nwork)
+        !! Number of vectors required in the `work` argument of `eighs`: `kdim + 1`.
+        integer, intent(in) :: nev
+        !! Number of requested eigenpairs, i.e. `size(X)`.
+        integer, optional, intent(in) :: kdim
+        !! Krylov subspace dimension (default `4*nev`, as in `eighs`).
+        nwork = optval(kdim, 4*nev) + 1
+    end function eighs_work_size
+
+    pure integer function svds_work_size(nsv, kdim) result(nwork)
+        !! Number of vectors required in **each** of the `uwork` and `vwork` arguments of `svds`:
+        !! `kdim + 1`.
+        integer, intent(in) :: nsv
+        !! Number of requested singular triplets, i.e. `size(U)`.
+        integer, optional, intent(in) :: kdim
+        !! Krylov subspace dimension (default `4*nsv`, as in `svds`).
+        nwork = optval(kdim, 4*nsv) + 1
+    end function svds_work_size
 
     !-------------------------------------
     !-----     UTILITY FUNCTIONS     -----

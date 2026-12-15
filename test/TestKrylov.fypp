@@ -16,7 +16,6 @@ module TestKrylov
     ! Test Utilities
     use LightKrylov_TestUtils
     use TestUtils
-    use stdlib_io_npy, only: save_npy
 
     implicit none (type, external)
 
@@ -57,6 +56,8 @@ contains
     subroutine test_qr_factorization_${type[0]}$${kind}$(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_qr_factorization_${type[0]}$${kind}$"
         ! Test Vectors.
         integer, parameter :: kdim = test_size
         type(vector_${type[0]}$${kind}$), allocatable :: A(:)
@@ -79,7 +80,7 @@ contains
 
         ! In-place QR factorization.
         call qr(A, R, info, tol=atol_${kind}$)
-        call check_info(info, 'qr', module=this_module_long, procedure='test_qr_factorization_${type[0]}$${kind}$')
+        call check_info(info, 'qr', module=this_module_long, procedure=this_test)
 
         ! Get data.
         allocate(Qdata(test_size, kdim)) ; call get_data(Qdata, A)
@@ -88,8 +89,7 @@ contains
         err = maxval(abs(Adata - matmul(Qdata, R)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_qr_factorization_${type[0]}$${kind}$', &
-                              & info='Factorization', eq='A = Q @ R', context=msg)
+        call check_test(error, this_test, info='Factorization', eq='A = Q @ R', context=msg)
 
         ! Compute Gram matrix associated to the Krylov basis.
         allocate(G(kdim, kdim), source=zero_${type[0]}$${kind}$)
@@ -99,15 +99,14 @@ contains
         err = norm2(abs(G - eye(kdim, mold=1.0_${kind}$)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_qr_factorization_${type[0]}$${kind}$', &
-                              & info='Basis orthonormality', eq='Q.H @ Q = I', context=msg)
+        call check_test(error, this_test, info='Basis orthonormality', eq='Q.H @ Q = I', context=msg)
 
 
         call init_rand(A); R = zero_${type[0]}$${kind}$ ; call get_data(Adata, A)
 
         ! In-place Pivoted QR factorization.
         call qr(A, R, perm, info, tol=atol_${kind}$)
-        call check_info(info, 'qr_pivot', module=this_module_long, procedure='test_qr_factorization_${type[0]}$${kind}$')
+        call check_info(info, 'qr_pivot', module=this_module_long, procedure=this_test)
 
         ! Get data.
         call get_data(Qdata, A)
@@ -116,8 +115,7 @@ contains
         err = maxval(abs(Adata(:, perm) - matmul(Qdata, R)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_qr_factorization_${type[0]}$${kind}$', &
-                              & info='Pivoted factorization', eq='AP = Q @ R', context=msg)
+        call check_test(error, this_test, info='Pivoted factorization', eq='AP = Q @ R', context=msg)
 
         ! Compute Gram matrix associated to the Krylov basis.
         G = Gram(A(:kdim))
@@ -126,8 +124,7 @@ contains
         err = norm2(abs(G - eye(kdim, mold=1.0_${kind}$)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_qr_factorization_${type[0]}$${kind}$', &
-                              & info='Pivoted basis orthonormality', eq='Q.H @ Q = I', context=msg)
+        call check_test(error, this_test, info='Pivoted basis orthonormality', eq='Q.H @ Q = I', context=msg)
 
         ! Check that diagonal entries are non-increasing in magnitude.
         ! |R(1,1)| >= |R(2,2)| >= ... >= |R(kdim,kdim)|
@@ -137,8 +134,7 @@ contains
             if (allocated(error)) exit
         end do
         call get_err_str(msg, "max deviation: ", err)
-        call check_test(error, 'test_qr_factorization_${type[0]}$${kind}$', &
-                              & info='Diagonal ordering', &
+        call check_test(error, this_test, info='Diagonal ordering', &
                               & eq='|R(1,1)| >= |R(2,2)| >= ...', context=msg)
 
         return
@@ -147,6 +143,8 @@ contains
     subroutine test_qr_rank_deficient_${type[0]}$${kind}$(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_qr_rank_deficient_${type[0]}$${kind}$"
         ! Test Vectors.
         integer, parameter :: kdim = 10
         type(vector_${type[0]}$${kind}$), allocatable :: A(:)
@@ -202,8 +200,7 @@ contains
             call check(error, err < rtol_${kind}$)
             exit
         end do
-        call check_test(error, 'test_qr_rank_deficient_${type[0]}$${kind}$', &
-                              & info='Factorization', eq='A = Q @ R', context=msg)
+        call check_test(error, this_test, info='Factorization', eq='A = Q @ R', context=msg)
 
         ! Compute Gram matrix associated to the Krylov basis.
         allocate(G(kdim, kdim), source=zero_${type[0]}$${kind}$)
@@ -213,8 +210,7 @@ contains
         err = norm2(abs(G - eye(kdim, mold=1.0_${kind}$)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_qr_rank_deficient_${type[0]}$${kind}$', &
-                              & info='Basis orthonormality', eq='Q.H @ Q = I', context=msg)
+        call check_test(error, this_test, info='Basis orthonormality', eq='Q.H @ Q = I', context=msg)
 
         ! Effective rank.
         rk = kdim - nzero
@@ -239,7 +235,7 @@ contains
 
         ! In-place QR factorization.
         call qr(A, R, perm, info, tol=atol_${kind}$)
-        call check_info(info, 'qr_pivot', module=this_module_long, procedure='test_qr_rank_deficient_${type[0]}$${kind}$')
+        call check_info(info, 'qr_pivot', module=this_module_long, procedure=this_test)
 
         ! Extract data
         call get_data(Qdata, A)
@@ -249,8 +245,7 @@ contains
         err = maxval(abs(Adata - matmul(Qdata, R)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_qr_rank_deficient_${type[0]}$${kind}$', &
-                              & info='Pivoted factorization', eq='AP = Q @ R', context=msg)
+        call check_test(error, this_test, info='Pivoted factorization', eq='AP = Q @ R', context=msg)
 
         ! Compute Gram matrix associated to the Krylov basis.
         G = Gram(A(:kdim))
@@ -259,8 +254,7 @@ contains
         err = norm2(abs(G - eye(kdim, mold=1.0_${kind}$)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_qr_rank_deficient_${type[0]}$${kind}$', &
-                              & info='Pivoted basis orthonormality', eq='Q.H @ Q = I', context=msg)
+        call check_test(error, this_test, info='Pivoted basis orthonormality', eq='Q.H @ Q = I', context=msg)
 
         return
     end subroutine test_qr_rank_deficient_${type[0]}$${kind}$
@@ -268,6 +262,8 @@ contains
     subroutine test_qr_invalid_inputs_${type[0]}$${kind}$(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_qr_invalid_inputs_${type[0]}$${kind}$"
         ! Test vectors.
         type(vector_${type[0]}$${kind}$), allocatable :: A(:)
         ! Upper triangular matrix.
@@ -310,8 +306,7 @@ contains
             call check(error, info == -4)
             exit test_loop
         end do test_loop
-        call check_test(error, 'test_qr_invalid_inputs_${type[0]}$${kind}$', &
-                              & info='Invalid input parameters', eq='', context=msg)
+        call check_test(error, this_test, info='Invalid input parameters', eq='', context=msg)
 
         return
     end subroutine test_qr_invalid_inputs_${type[0]}$${kind}$
@@ -319,6 +314,8 @@ contains
     subroutine test_qr_single_vector_${type[0]}$${kind}$(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_qr_single_vector_${type[0]}$${kind}$"
         ! Test Vectors.
         integer, parameter :: kdim = 1
         type(vector_${type[0]}$${kind}$), allocatable :: A(:)
@@ -339,7 +336,7 @@ contains
         ! In-place QR factorization.
         call qr(A, R, info, tol=atol_${kind}$)
         call check_info(info, 'qr', module=this_module_long, &
-            & procedure='test_qr_single_vector_${type[0]}$${kind}$')
+            & procedure=this_test)
 
         ! Get Q data.
         allocate(Qdata(test_size, kdim)) ; call get_data(Qdata, A)
@@ -357,7 +354,7 @@ contains
             ! In-place QR factorization.
             call qr(A, R, perm, info, tol=atol_${kind}$)
             call check_info(info, 'qr', module=this_module_long, &
-                & procedure='test_qr_single_vector_${type[0]}$${kind}$')
+                & procedure=this_test)
 
             ! Check perm(1) = 1.
             call check(error, perm(1) == 1)
@@ -370,8 +367,7 @@ contains
             call get_err_str(msg, "max err: ", err)
             call check(error, err < rtol_${kind}$)
         endif
-        call check_test(error, 'test_qr_single_vector_${type[0]}$${kind}$', &
-                              & info='Factorization', eq='A = Q @ R', context=msg)
+        call check_test(error, this_test, info='Factorization', eq='A = Q @ R', context=msg)
 
         return
     end subroutine test_qr_single_vector_${type[0]}$${kind}$
@@ -399,6 +395,8 @@ contains
     subroutine test_arnoldi_factorization_${type[0]}$${kind}$(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_arnoldi_factorization_${type[0]}$${kind}$"
         ! Test linear operator.
         type(linop_${type[0]}$${kind}$), allocatable :: A
         ! Krylov subspace.
@@ -421,11 +419,11 @@ contains
         allocate(H(kdim+1, kdim)) ; H = zero_${type[0]}$${kind}$
         ! Arnoldi factorization.
         call arnoldi(A, X, H, info, tol=atol_${kind}$)
-        call check_info(info, 'arnoldi', module=this_module_long, procedure='test_arnoldi_factorization_${type[0]}$${kind}$')
+        call check_info(info, 'arnoldi', module=this_module_long, procedure=this_test)
 
         ! Check H is indeed Hessenberg.
         call check(error, is_hessenberg(H, uplo='u'))
-        call check_test(error, 'test_arnoldi_factorization_${type[0]}$${kind}$', &
+        call check_test(error, this_test, &
                                info='Upper Hessenberg', eq='Is H Hessenberg?', context=msg)
 
         ! Check correctness of full factorization.
@@ -433,8 +431,7 @@ contains
         err = maxval(abs(matmul(A%data, Xdata(:, :kdim)) - matmul(Xdata, H)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_arnoldi_factorization_${type[0]}$${kind}$', &
-                              & info='Factorization', eq='A @ X = X_ @ H_', context=msg)
+        call check_test(error, this_test, info='Factorization', eq='A @ X = X_ @ H_', context=msg)
 
         ! Compute Gram matrix associated to the Krylov basis.
         allocate(G(kdim, kdim), source=zero_${type[0]}$${kind}$)
@@ -444,8 +441,7 @@ contains
         err = maxval(abs(G - eye(kdim, mold=1.0_${kind}$)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_arnoldi_factorization_${type[0]}$${kind}$', &
-                              & info='Orthonormality', eq='X.H @ X = I', context=msg)
+        call check_test(error, this_test, info='Orthonormality', eq='X.H @ X = I', context=msg)
 
         block
         ! Krylov subspaces.
@@ -464,7 +460,7 @@ contains
 
         ! Full Arnoldi factorization.
         call arnoldi(A, Xfull, Hfull, info, tol=atol_${kind}$)
-        call check_info(info, 'arnoldi', module=this_module_long, procedure='test_arnoldi_factorization_${type[0]}$${kind}$')
+        call check_info(info, 'arnoldi', module=this_module_long, procedure=this_test)
 
         ! Copy data for restart.
         allocate(Xrestart(kdim+1)) ; call zero_basis(Xrestart)
@@ -479,14 +475,14 @@ contains
         err = maxval(abs(G - eye(kdim, mold=1.0_${kind}$)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_arnoldi_factorization_${type[0]}$${kind}$', &
+        call check_test(error, this_test, &
                                 info='Restart', eq='Xfull = Xrestart', context=msg)
 
         ! Check Hessenberg matrices.
         err = maxval(abs(Hfull - Hrestart))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_arnoldi_factorization_${type[0]}$${kind}$', &
+        call check_test(error, this_test, &
                                 info='Restart', eq='Hfull = Hrestart', context=msg)
 
         end block
@@ -513,8 +509,7 @@ contains
 
         ! 1. Check if Arnoldi detected the invariant subspace dimension
         call check(error, info == k_inv)
-        call check_test(error, 'test_arnoldi_factorization_${type[0]}$${kind}$', &
-                              & info='Subspace Dim', eq='info == k_inv', context='Invariant detection')
+        call check_test(error, this_test, info='Subspace Dim', eq='info == k_inv', context='Invariant detection')
 
         ! 2. Check AX_k = X_k H_k
         deallocate(Xdata) ; allocate(Xdata(test_size, info))
@@ -523,8 +518,7 @@ contains
         err = maxval(abs(matmul(A%data, Xdata) - matmul(Xdata, H(1:info, 1:info))))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_arnoldi_factorization_${type[0]}$${kind}$', &
-                              & info='Invariant Property', eq='A @ X = X @ H', context=msg)
+        call check_test(error, this_test, info='Invariant Property', eq='A @ X = X @ H', context=msg)
 
         end block
 
@@ -534,6 +528,8 @@ contains
     subroutine test_arnoldi_invalid_params_${type[0]}$${kind}$(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_arnoldi_invalid_params_${type[0]}$${kind}$"
         ! Test linear operator.
         type(linop_${type[0]}$${kind}$), allocatable :: A
         ! Krylov subspace.
@@ -607,8 +603,7 @@ contains
            end block
             exit
         enddo
-        call check_test(error, 'test_arnoldi_invalid_params_${type[0]}$${kind}$', &
-                          & info='Invalid parameters', eq='', context='block p=2')
+        call check_test(error, this_test, info='Invalid parameters', eq='', context='block p=2')
 
         return
     end subroutine test_arnoldi_invalid_params_${type[0]}$${kind}$
@@ -616,6 +611,8 @@ contains
     subroutine test_arnoldi_shifted_matrix_${type[0]}$${kind}$(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_arnoldi_shifted_matrix_${type[0]}$${kind}$"
         ! Linear operators.
         type(linop_${type[0]}$${kind}$), allocatable :: A
         type(axpby_linop_${type[0]}$${kind}$), allocatable :: A_shift
@@ -643,7 +640,7 @@ contains
         allocate(X(kdim+1)); call zero_basis(X); call X(1)%rand(ifnorm = .true.)
         allocate(H(kdim+1, kdim)) ; H = zero_${type[0]}$${kind}$
         call arnoldi(A, X, H, info, tol=atol_${kind}$)
-        call check_info(info, 'arnoldi', module=this_module_long, procedure='test_arnoldi_shifted_matrix_${type[0]}$${kind}$')
+        call check_info(info, 'arnoldi', module=this_module_long, procedure=this_test)
 
         ! 3. Construct shifted operator A_shift = A + sigma*I.
         #:if type.startswith('complex')
@@ -666,7 +663,7 @@ contains
         call copy(X_shift(1), X(1))
         allocate(H_shift(kdim+1, kdim)) ; H_shift = zero_${type[0]}$${kind}$
         call arnoldi(A_shift, X_shift, H_shift, info_shift, tol=atol_${kind}$)
-        call check_info(info_shift, 'arnoldi', module=this_module_long, procedure='test_arnoldi_shifted_matrix_${type[0]}$${kind}$')
+        call check_info(info_shift, 'arnoldi', module=this_module_long, procedure=this_test)
 
         ! 5. Verify that bases are the same.
         allocate(G_basis(kdim, kdim), source=zero_${type[0]}$${kind}$)
@@ -674,8 +671,7 @@ contains
         err = maxval(abs(G_basis - eye(kdim, mold=1.0_${kind}$)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_arnoldi_shifted_matrix_${type[0]}$${kind}$', &
-                              & info='Basis Invariance', eq='X = X_shift', context=msg)
+        call check_test(error, this_test, info='Basis Invariance', eq='X = X_shift', context=msg)
 
         ! 6. Verify that H_shift = H + sigma*I.
         allocate(H_diff(kdim+1, kdim), source=zero_${type[0]}$${kind}$)
@@ -686,8 +682,7 @@ contains
         err = maxval(abs(H_diff))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_arnoldi_shifted_matrix_${type[0]}$${kind}$', &
-                              & info='Hessenberg Shift', eq='H_shift = H + sigma*I', context=msg)
+        call check_test(error, this_test, info='Hessenberg Shift', eq='H_shift = H + sigma*I', context=msg)
 
         return
     end subroutine test_arnoldi_shifted_matrix_${type[0]}$${kind}$
@@ -695,6 +690,8 @@ contains
     subroutine test_block_arnoldi_factorization_${type[0]}$${kind}$(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_block_arnoldi_factorization_${type[0]}$${kind}$"
         ! Test Linear operator.
         type(linop_${type[0]}$${kind}$), allocatable :: A
         ! Krylov subspace.
@@ -722,15 +719,14 @@ contains
 
         ! Arnoldi factorization.
         call arnoldi(A, X, H, info, blksize=p, tol=atol_${kind}$)
-        call check_info(info, 'arnoldi', module=this_module_long, procedure='test_block_arnoldi_factorization_${type[0]}$${kind}$')
+        call check_info(info, 'arnoldi', module=this_module_long, procedure=this_test)
 
         ! Check correctness of full factorization.
         allocate(Xdata(test_size, p*(kdim+1))) ; call get_data(Xdata, X)
         err = maxval(abs(matmul(A%data, Xdata(:, :p*kdim)) - matmul(Xdata, H)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_block_arnoldi_factorization_${type[0]}$${kind}$', &
-                              & info='Factorization', eq='A @ X = X_ @ H_', context=msg)
+        call check_test(error, this_test, info='Factorization', eq='A @ X = X_ @ H_', context=msg)
 
         ! Compute Gram matrix associated to the Krylov basis.
         allocate(G(p*kdim, p*kdim), source=zero_${type[0]}$${kind}$)
@@ -740,8 +736,7 @@ contains
         err = maxval(abs(G - eye(p*kdim, mold=1.0_${kind}$)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_block_arnoldi_factorization_${type[0]}$${kind}$', &
-                              & info='Basis orthonormality', eq='X.H @ X = I', context=msg)
+        call check_test(error, this_test, info='Basis orthonormality', eq='X.H @ X = I', context=msg)
 
         block
         type(vector_${type[0]}$${kind}$), allocatable :: Xfull(:), Xrestart(:)
@@ -765,7 +760,7 @@ contains
 
         ! Full block Arnoldi factorization.
         call arnoldi(A, Xfull, Hfull, info, blksize=p, tol=atol_${kind}$)
-        call check_info(info, 'arnoldi', module=this_module_long, procedure='test_block_arnoldi_factorization_${type[0]}$${kind}$')
+        call check_info(info, 'arnoldi', module=this_module_long, procedure=this_test)
 
         ! Copy data for restart.
         allocate(Xrestart(p*(kdim_+1))) ; call zero_basis(Xrestart)
@@ -781,14 +776,14 @@ contains
         err = maxval(abs(G - eye(p*kdim_, mold=1.0_${kind}$)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_block_arnoldi_factorization_${type[0]}$${kind}$', &
+        call check_test(error, this_test, &
                                 info='Restart', eq='Xfull = Xrestart', context=msg)
 
         ! Check Hessenberg matrices (compare the first kstart*p rows/cols).
         err = maxval(abs(Hfull(:kstart*p+1, :kstart*p-1) - Hrestart(:kstart*p+1, :kstart*p-1)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_block_arnoldi_factorization_${type[0]}$${kind}$', &
+        call check_test(error, this_test, &
                                 info='Restart', eq='Hfull = Hrestart', context=msg)
 
         end block
@@ -818,8 +813,7 @@ contains
         ! 1. Check if block Arnoldi detected the invariant subspace dimension.
         ! For block Arnoldi with p=2 and k_inv=2, we expect info = k_inv = 2.
         call check(error, info == k_inv)
-        call check_test(error, 'test_block_arnoldi_factorization_${type[0]}$${kind}$', &
-                              & info='Subspace Dim', eq='info == k_inv', context='Invariant detection')
+        call check_test(error, this_test, info='Subspace Dim', eq='info == k_inv', context='Invariant detection')
 
         ! 2. Check A @ X = X @ H for the computed invariant subspace.
         deallocate(Xdata) ; allocate(Xdata(test_size, info))
@@ -828,8 +822,7 @@ contains
         err = maxval(abs(matmul(A%data, Xdata) - matmul(Xdata, H(1:info, 1:info))))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_block_arnoldi_factorization_${type[0]}$${kind}$', &
-                              & info='Invariant Property', eq='A @ X = X @ H', context=msg)
+        call check_test(error, this_test, info='Invariant Property', eq='A @ X = X @ H', context=msg)
         end block
 
         return
@@ -838,6 +831,8 @@ contains
     subroutine test_krylov_schur_${type[0]}$${kind}$(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_krylov_schur_${type[0]}$${kind}$"
         ! Test operator.
         type(linop_${type[0]}$${kind}$), allocatable :: A
         ! Krylov subspace.
@@ -864,7 +859,7 @@ contains
 
         ! Arnoldi factorization.
         call arnoldi(A, X, H, info, tol=atol_${kind}$)
-        call check_info(info, 'arnoldi', module=this_module_long, procedure='test_krylov_schur_${type[0]}$${kind}$')
+        call check_info(info, 'arnoldi', module=this_module_long, procedure=this_test)
 
         ! Krylov-Schur condensation.
         call krylov_schur(n, X, H, select_eigs)
@@ -874,8 +869,7 @@ contains
         err = maxval(abs(matmul(A%data, Xdata(:, :n)) - matmul(Xdata(:, :n+1), H(:n+1, :n))))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_krylov_schur_${type[0]}$${kind}$', &
-                              & info='Factorization', eq='A @ X = X_ @ H_', context=msg)
+        call check_test(error, this_test, info='Factorization', eq='A @ X = X_ @ H_', context=msg)
 
         return
     contains
@@ -905,6 +899,8 @@ contains
     subroutine test_lanczos_bidiag_factorization_${type[0]}$${kind}$(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_lanczos_bidiag_factorization_${type[0]}$${kind}$"
         ! Test Linear Operator
         type(linop_${type[0]}$${kind}$), allocatable :: A
         ! Left and right Krylov bases.
@@ -933,7 +929,7 @@ contains
         ! Lanczos bidiagonalization.
         call bidiagonalization(A, U, V, B, info, tol=atol_${kind}$)
         call check_info(info, 'bidiagonalization', module=this_module_long, &
-                        & procedure='test_lanczos_bidiag_factorization_${type[0]}$${kind}$')
+                        & procedure=this_test)
 
         ! Check correctness.
         allocate(Udata(test_size, kdim+1)) ; call get_data(Udata, U)
@@ -942,8 +938,7 @@ contains
         err = maxval(abs(matmul(A%data, Vdata(:, :kdim)) - matmul(Udata, B)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_lanczos_bidiag_factorization_${type[0]}$${kind}$', &
-                              & info='Factorization', eq='A @ V = U_ @ B_', context=msg)
+        call check_test(error, this_test, info='Factorization', eq='A @ V = U_ @ B_', context=msg)
 
         ! Compute Gram matrix associated to the left Krylov basis.
         allocate(G(kdim, kdim), source=zero_${type[0]}$${kind}$)
@@ -953,8 +948,7 @@ contains
         err = maxval(abs(G - eye(kdim, mold=1.0_${kind}$)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_lanczos_bidiag_factorization_${type[0]}$${kind}$', &
-                              & info='Basis orthonormality (left)', eq='U.H @ U = I', context=msg)
+        call check_test(error, this_test, info='Basis orthonormality (left)', eq='U.H @ U = I', context=msg)
 
         ! Compute Gram matrix associated to the right Krylov basis.
         G = Gram(V(:kdim))
@@ -963,8 +957,7 @@ contains
         err = maxval(abs(G - eye(kdim, mold=1.0_${kind}$)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_lanczos_bidiag_factorization_${type[0]}$${kind}$', &
-                              & info='Basis orthonormality (right)', eq='V.H @ V = I', context=msg)
+        call check_test(error, this_test, info='Basis orthonormality (right)', eq='V.H @ V = I', context=msg)
 
         return
     end subroutine test_lanczos_bidiag_factorization_${type[0]}$${kind}$
@@ -990,6 +983,8 @@ contains
     subroutine test_lanczos_tridiag_factorization_${type[0]}$${kind}$(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_lanczos_tridiag_factorization_${type[0]}$${kind}$"
         ! Test matrix.
         #:if type[0] == "r"
         type(spd_linop_${type[0]}$${kind}$), allocatable :: A
@@ -1027,8 +1022,7 @@ contains
 
         ! Lanczos factorization.
         call lanczos(A, X, T, info, tol=atol_${kind}$)
-        call check_info(info, 'lanczos', module=this_module_long, & 
-                        & procedure='test_lanczos_tridiag_factorization_${type[0]}$${kind}$')
+        call check_info(info, 'lanczos', module=this_module_long, procedure=this_test)
 
         ! Check correctness.
         allocate(Xdata(test_size, kdim+1)) ; call get_data(Xdata, X)
@@ -1037,8 +1031,7 @@ contains
         err = maxval(abs(matmul(A%data, Xdata(:, :kdim)) - matmul(Xdata, T)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_lanczos_tridiag_factorization_${type[0]}$${kind}$', &
-                                 & info='Factorization', eq='A @ X = X_ @ T_', context=msg)
+        call check_test(error, this_test, info='Factorization', eq='A @ X = X_ @ T_', context=msg)
 
         ! Compute Gram matrix associated to the right Krylov basis.
         allocate(G(kdim, kdim), source=zero_${type[0]}$${kind}$)
@@ -1048,8 +1041,7 @@ contains
         err = maxval(abs(G - eye(kdim, mold=1.0_${kind}$)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_lanczos_tridiag_factorization_${type[0]}$${kind}$', &
-                                 & info='Orthornomality', eq='X.H @ X = I', context=msg)
+        call check_test(error, this_test, info='Orthornomality', eq='X.H @ X = I', context=msg)
 
         return
     end subroutine test_lanczos_tridiag_factorization_${type[0]}$${kind}$
@@ -1075,6 +1067,8 @@ contains
      subroutine test_ssy_tridiag_factorization_${type[0]}$${kind}$(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_ssy_tridiag_factorization_${type[0]}$${kind}$"
         ! Test matrix.
         type(linop_${type[0]}$${kind}$), allocatable :: A
         ! Krylov subspace.
@@ -1106,24 +1100,22 @@ contains
         ! Saunders-Simon-Yip tridiagonalization.
         call ssy(A, U, V, T, info, tol=atol_${kind}$)
         call check_info(info, "ssy", module=this_module_long, &
-                        procedure="test_ssy_tridiag_factorization_${type[0]}$${kind}$")
+                        procedure=this_test)
 
         ! Orthogonality of the column-span basis.
         allocate(G(kdim, kdim), source=zero_${type[0]}$${kind}$)
-        G = Gram(U(:kdim)) ; call save_npy("UG_matrix.npy", G)
+        G = Gram(U(:kdim))
         err = maxval(abs(G - eye(kdim, mold=1.0_${kind}$)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_ssy_tridiag_factorization_${type[0]}$${kind}$', &
-                                 & info='Orthornomality', eq='U.H @ U = I', context=msg)
+        call check_test(error, this_test, info='Orthornomality', eq='U.H @ U = I', context=msg)
 
         ! Orthogonality of the row-span basis.
         G = Gram(V(:kdim))
         err = maxval(abs(G - eye(kdim, mold=1.0_${kind}$)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_ssy_tridiag_factorization_${type[0]}$${kind}$', &
-                                 & info='Orthonormality', eq='V.H @ V = I', context=msg)
+        call check_test(error, this_test, info='Orthonormality', eq='V.H @ V = I', context=msg)
 
         ! Check correctness.
         allocate(Udata(test_size, kdim+1)) ; call get_data(Udata, U)
@@ -1133,14 +1125,12 @@ contains
         err = maxval(abs(matmul(A%data, Vdata(:, :kdim)) - matmul(Udata, T(:kdim+1, :kdim))))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_ssy_tridiag_factorization_${type[0]}$${kind}$', &
-                                 & info='Factorization', eq='A @ V = U_ @ T_', context=msg)
+        call check_test(error, this_test, info='Factorization', eq='A @ V = U_ @ T_', context=msg)
 
         err = maxval(abs(matmul(hermitian(A%data), Udata(:, :kdim)) - matmul(Vdata, hermitian(T(:kdim, :kdim+1)))))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_ssy_tridiag_factorization_${type[0]}$${kind}$', &
-                                 & info='Factorization', eq='A.H @ U = V_ @ T_.H', context=msg)
+        call check_test(error, this_test, info='Factorization', eq='A.H @ U = V_ @ T_.H', context=msg)
         return
     end subroutine test_ssy_tridiag_factorization_${type[0]}$${kind}$
     #:endfor
@@ -1155,10 +1145,46 @@ contains
         testsuite = [ &
             new_unittest("Orthonormalize basis", test_orthonormalize_basis_${type[0]}$${kind}$), &
             new_unittest("Biorthonormalize bases", test_biorthonormalize_bases_${type[0]}$${kind}$), &
-            new_unittest("Biorthonormalize bases rank deficient", test_biorthonormalize_bases_rank_deficient_${type[0]}$${kind}$) &
+            new_unittest("Biorthonormalize bases rank deficient", test_biorthonormalize_bases_rank_deficient_${type[0]}$${kind}$), &
+            new_unittest("Permute basis columns", test_permcols_basis_${type[0]}$${kind}$) &
         ]
         return
     end subroutine collect_krylov_utilities_${type[0]}$${kind}$_testsuite
+
+    !-------------------------------------------
+    !-----     TEST PERMCOLS (BASIS)        -----
+    !-------------------------------------------
+
+    subroutine test_permcols_basis_${type[0]}$${kind}$(error)
+        ! Error type to be returned.
+        type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_permcols_basis_${type[0]}$${kind}$"
+        ! Test basis.
+        integer, parameter :: kdim = 10
+        type(vector_${type[0]}$${kind}$), allocatable :: X(:)
+        ! Permutation with two non-trivial cycles (1 3 7 2), (4 9) and four fixed points.
+        integer, parameter :: perm(kdim) = [3, 1, 7, 9, 5, 6, 2, 8, 4, 10]
+        ! Miscellaneous.
+        ${type}$, allocatable :: Xdata(:, :), Pdata(:, :)
+        real(${kind}$) :: err
+        character(len=256) :: msg
+
+        ! Initialize basis and keep a reference copy of its data.
+        allocate(X(kdim)) ; call init_rand(X)
+        allocate(Xdata(test_size, kdim), Pdata(test_size, kdim))
+        call get_data(Xdata, X)
+
+        ! In-place permutation through the `swap` hook.
+        call permcols(X, perm)
+        call get_data(Pdata, X)
+
+        ! Check correctness (pure data movement, hence exact up to rounding of assign).
+        err = maxval(abs(Pdata - Xdata(:, perm)))
+        call get_err_str(msg, "max err: ", err)
+        call check(error, err < rtol_${kind}$)
+        call check_test(error, this_test, info='Column permutation', eq='X <- X(:, perm)', context=msg)
+    end subroutine test_permcols_basis_${type[0]}$${kind}$
 
     !-------------------------------------------------
     !-----     TEST ORTHONORMALIZE_BASIS          -----
@@ -1167,6 +1193,8 @@ contains
     subroutine test_orthonormalize_basis_${type[0]}$${kind}$(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_orthonormalize_basis_${type[0]}$${kind}$"
         ! Test vectors.
         integer, parameter :: kdim = test_size
         type(vector_${type[0]}$${kind}$), allocatable :: X(:)
@@ -1180,8 +1208,7 @@ contains
         allocate(X(kdim))
         call initialize_random_orthonormal_basis(X)
         call check(error, is_orthonormal(X))
-        call check_test(error, 'test_orthonormalize_basis_${type[0]}$${kind}$', &
-            & info='Basis orthonormality', eq='Q.H @ Q = I', context=msg)
+        call check_test(error, this_test, info='Basis orthonormality', eq='Q.H @ Q = I', context=msg)
         return
     end subroutine test_orthonormalize_basis_${type[0]}$${kind}$
 
@@ -1192,6 +1219,8 @@ contains
     subroutine test_biorthonormalize_bases_${type[0]}$${kind}$(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_biorthonormalize_bases_${type[0]}$${kind}$"
         ! Test vectors.
         integer, parameter :: kdim = test_size
         type(vector_${type[0]}$${kind}$), allocatable :: X(:), Y(:)
@@ -1213,7 +1242,7 @@ contains
         call biorthonormalize_bases(X, Y, info=info)
         call check_info(info, 'biorthonormalize_bases', &
             & module=this_module_long, &
-            & procedure='test_biorthonormalize_bases_${type[0]}$${kind}$')
+            & procedure=this_test)
 
         ! Check biorthonormality: Y.H @ X = I
         allocate(G(kdim, kdim), source=zero_${type[0]}$${kind}$)
@@ -1221,8 +1250,7 @@ contains
         err = maxval(abs(G - eye(info, mold=1.0_${kind}$)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_biorthonormalize_bases_${type[0]}$${kind}$', &
-            & info='Biorthonormality', eq='Y.H @ X = I', context=msg)
+        call check_test(error, this_test, info='Biorthonormality', eq='Y.H @ X = I', context=msg)
         return
     end subroutine test_biorthonormalize_bases_${type[0]}$${kind}$
 
@@ -1233,6 +1261,8 @@ contains
     subroutine test_biorthonormalize_bases_rank_deficient_${type[0]}$${kind}$(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_biorthonormalize_bases_rank_deficient_${type[0]}$${kind}$"
         ! Test vectors.
         integer, parameter :: kdim = test_size
         integer, parameter :: rank = test_size / 2
@@ -1258,8 +1288,7 @@ contains
         ! info should equal rank (number of non-negligible singular values).
         call check(error, info == rank)
         call get_err_str(msg, "retained rank: ", real(info, ${kind}$))
-        call check_test(error, 'test_biorthonormalize_bases_rank_deficient_${type[0]}$${kind}$', &
-            & info='Rank detection', eq='nretain == rank', context=msg)
+        call check_test(error, this_test, info='Rank detection', eq='nretain == rank', context=msg)
 
         ! Check biorthonormality of the retained subspace.
         allocate(G(info, info), source=zero_${type[0]}$${kind}$)
@@ -1267,8 +1296,7 @@ contains
         err = maxval(abs(G - eye(info, mold=1.0_${kind}$)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_biorthonormalize_bases_rank_deficient_${type[0]}$${kind}$', &
-            & info='Retained subspace biorth.', eq='Y.H @ X = I', context=msg)
+        call check_test(error, this_test, info='Retained subspace biorth.', eq='Y.H @ X = I', context=msg)
         return
     end subroutine test_biorthonormalize_bases_rank_deficient_${type[0]}$${kind}$
 

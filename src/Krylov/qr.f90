@@ -661,10 +661,12 @@ contains
     !-------------------------------------
 
     module procedure swap_columns_rsp
-        class(abstract_vector_rsp), allocatable :: Qwrk
         real(sp), allocatable :: Rwrk(:)
         integer :: iwrk, m, n, iostat
         character(len=100) :: errmsg
+
+        ! Nothing to do (and `swap` forbids aliasing its two arguments).
+        if (i == j) return
 
         ! Sanity checks.
         m = size(Q) ; n = min(i, j) - 1
@@ -673,15 +675,11 @@ contains
         if (i == j) return
 
         ! Allocations.
-        allocate(Qwrk, mold=Q(1), stat=iostat, errmsg=errmsg)
-        call check_allocation(iostat, errmsg, this_module, "swap_columns_rsp")
         allocate(Rwrk(max(1, n)), source=zero_rsp, stat=iostat, errmsg=errmsg)
         call check_allocation(iostat, errmsg, this_module, "swap_columns_rsp")
 
-        ! Swap columns.
-        call copy(Qwrk, Q(j))
-        call copy(Q(j), Q(i))
-        call copy(Q(i), Qwrk)
+        ! Swap columns through the `swap` hook (copy-free for types that override it).
+        call Q(i)%swap(Q(j))
 
         Rwrk(1) = Rii(j); Rii(j) = Rii(i); Rii(i) = real(Rwrk(1), kind=sp)
         iwrk = perm(j); perm(j) = perm(i) ; perm(i) = iwrk
@@ -692,10 +690,12 @@ contains
     end procedure swap_columns_rsp
 
     module procedure swap_columns_rdp
-        class(abstract_vector_rdp), allocatable :: Qwrk
         real(dp), allocatable :: Rwrk(:)
         integer :: iwrk, m, n, iostat
         character(len=100) :: errmsg
+
+        ! Nothing to do (and `swap` forbids aliasing its two arguments).
+        if (i == j) return
 
         ! Sanity checks.
         m = size(Q) ; n = min(i, j) - 1
@@ -704,15 +704,11 @@ contains
         if (i == j) return
 
         ! Allocations.
-        allocate(Qwrk, mold=Q(1), stat=iostat, errmsg=errmsg)
-        call check_allocation(iostat, errmsg, this_module, "swap_columns_rdp")
         allocate(Rwrk(max(1, n)), source=zero_rdp, stat=iostat, errmsg=errmsg)
         call check_allocation(iostat, errmsg, this_module, "swap_columns_rdp")
 
-        ! Swap columns.
-        call copy(Qwrk, Q(j))
-        call copy(Q(j), Q(i))
-        call copy(Q(i), Qwrk)
+        ! Swap columns through the `swap` hook (copy-free for types that override it).
+        call Q(i)%swap(Q(j))
 
         Rwrk(1) = Rii(j); Rii(j) = Rii(i); Rii(i) = real(Rwrk(1), kind=dp)
         iwrk = perm(j); perm(j) = perm(i) ; perm(i) = iwrk
@@ -723,10 +719,12 @@ contains
     end procedure swap_columns_rdp
 
     module procedure swap_columns_csp
-        class(abstract_vector_csp), allocatable :: Qwrk
         complex(sp), allocatable :: Rwrk(:)
         integer :: iwrk, m, n, iostat
         character(len=100) :: errmsg
+
+        ! Nothing to do (and `swap` forbids aliasing its two arguments).
+        if (i == j) return
 
         ! Sanity checks.
         m = size(Q) ; n = min(i, j) - 1
@@ -735,15 +733,11 @@ contains
         if (i == j) return
 
         ! Allocations.
-        allocate(Qwrk, mold=Q(1), stat=iostat, errmsg=errmsg)
-        call check_allocation(iostat, errmsg, this_module, "swap_columns_csp")
         allocate(Rwrk(max(1, n)), source=zero_csp, stat=iostat, errmsg=errmsg)
         call check_allocation(iostat, errmsg, this_module, "swap_columns_csp")
 
-        ! Swap columns.
-        call copy(Qwrk, Q(j))
-        call copy(Q(j), Q(i))
-        call copy(Q(i), Qwrk)
+        ! Swap columns through the `swap` hook (copy-free for types that override it).
+        call Q(i)%swap(Q(j))
 
         Rwrk(1) = Rii(j); Rii(j) = Rii(i); Rii(i) = real(Rwrk(1), kind=sp)
         iwrk = perm(j); perm(j) = perm(i) ; perm(i) = iwrk
@@ -754,10 +748,12 @@ contains
     end procedure swap_columns_csp
 
     module procedure swap_columns_cdp
-        class(abstract_vector_cdp), allocatable :: Qwrk
         complex(dp), allocatable :: Rwrk(:)
         integer :: iwrk, m, n, iostat
         character(len=100) :: errmsg
+
+        ! Nothing to do (and `swap` forbids aliasing its two arguments).
+        if (i == j) return
 
         ! Sanity checks.
         m = size(Q) ; n = min(i, j) - 1
@@ -766,15 +762,11 @@ contains
         if (i == j) return
 
         ! Allocations.
-        allocate(Qwrk, mold=Q(1), stat=iostat, errmsg=errmsg)
-        call check_allocation(iostat, errmsg, this_module, "swap_columns_cdp")
         allocate(Rwrk(max(1, n)), source=zero_cdp, stat=iostat, errmsg=errmsg)
         call check_allocation(iostat, errmsg, this_module, "swap_columns_cdp")
 
-        ! Swap columns.
-        call copy(Qwrk, Q(j))
-        call copy(Q(j), Q(i))
-        call copy(Q(i), Qwrk)
+        ! Swap columns through the `swap` hook (copy-free for types that override it).
+        call Q(i)%swap(Q(j))
 
         Rwrk(1) = Rii(j); Rii(j) = Rii(i); Rii(i) = real(Rwrk(1), kind=dp)
         iwrk = perm(j); perm(j) = perm(i) ; perm(i) = iwrk

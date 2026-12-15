@@ -17,6 +17,8 @@ module LightKrylov
     use LightKrylov_IterativeSolvers
     ! --> Expmlib
     use LightKrylov_Expmlib
+    ! --> Logging utilities
+    use LightKrylov_Logger
     ! --> Timing utilities
     use LightKrylov_Timer_Utils
     use LightKrylov_Timing, only: lk_timer => global_lightkrylov_timer
@@ -64,6 +66,7 @@ module LightKrylov
     public :: linear_combination
     public :: axpby_basis
     public :: zero_basis
+    public :: init_like_basis, free_basis, prepare_workspace
     public :: copy
     public :: rand_basis
     public :: verify_vector_axioms
@@ -129,6 +132,7 @@ module LightKrylov
     public :: bidiagonalization
     public :: lanczos
     public :: krylov_schur
+    public :: krylov_schur_work_size, biorthonormalize_work_size
     public :: ssy
 
     ! IterativeSolvers exports.
@@ -153,9 +157,12 @@ module LightKrylov
     public :: fgmres_csp
     public :: fgmres_cdp
     public :: cg
+    public :: eigs_work_size, eighs_work_size, svds_work_size
+    public :: gmres_work_size, fgmres_work_size, cg_work_size
 
     ! Newton-Krylov exports.
     public :: newton
+    public :: newton_work_size
     public :: constant_tol_sp, dynamic_tol_sp
     public :: constant_tol_dp, dynamic_tol_dp
 
@@ -169,12 +176,14 @@ module LightKrylov
     public :: krylov_exptA
     public :: kexpm_sp_opts, kexpm_sp_metadata
     public :: kexpm_dp_opts, kexpm_dp_metadata
+    public :: kexpm_work_size
     public :: kexpm_workspace_rsp
     public :: kexpm_workspace_rdp
     public :: kexpm_workspace_csp
     public :: kexpm_workspace_cdp
 
-    ! Timer exports
+    ! Timer/Logger exports
+    public :: lk_debug_level, lk_information_level, lk_warning_level, lk_error_level, lk_none_level, lk_all_level
     public :: lightkrylov_timer
     public :: abstract_watch
     public :: lk_timer

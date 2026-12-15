@@ -1,5 +1,5 @@
 module LightKrylov_AbstractVectors
-    !! This module provides the base class `absract_vector` from which all Krylov vectors
+    !! This module provides the base class `abstract_vector` from which all Krylov vectors
     !! needs to be derived. To use `LightKrylov`, you need to extend one of the
     !! followings:
     !!
@@ -14,9 +14,10 @@ module LightKrylov_AbstractVectors
     !! - `zero(self)`                   :   A subroutine zeroing-out the vector.
     !! - `rand(self, ifnorm)`           :   A subroutine creating a random vector, possibily normalized to have unit-norm (`ifnorm = .true.`).
     !! - `scal(self, alpha)`            :   A subroutine computing *in-place* the scalar multiplication \( \mathbf{x} \leftarrow \alpha \mathbf{x} \).
-    !! - `axpby(alpha, vec, beta, self) :   A subroutine computing *in-place* the product \( \mathbf{y} \leftarrow \alpha \mathbf{x} + \beta \mathbf{y} \).
+    !! - `axpby(alpha, vec, beta, self)`:   A subroutine computing *in-place* the product \( \mathbf{y} \leftarrow \alpha \mathbf{x} + \beta \mathbf{y} \).
     !! - `dot(self, vec)`               :   A function computing the inner product \( \alpha = \langle \mathbf{x} \vert \mathbf{y} \rangle \).
     !! - `get_size(self)`               :   A function returning the dimension \( n \) of the vector \( \mathbf{x} \).
+    !! - `init_like(self, mold)`        :   A subroutine to initialize the vector after allocation to match the size and structure of the mold.
     !!
     !! Once these type-bound procedures have been implemented by the user, they will automatically
     !! be used to define:
@@ -25,13 +26,40 @@ module LightKrylov_AbstractVectors
     !! - vector subtraction :   `sub(self, vec) = axpby(-1, vec, 1, self)`
     !! - vector norm        :   `norm(self)     = sqrt(self%dot(self))`
     !!
+    !! ### Lifecycle hooks
+    !!
+    !! `LightKrylov` never owns the memory of a user-provided vector: it never allocates or
+    !! deallocates it, and only reaches its storage through the overridable hooks below, which
+    !! all act on objects that already exist. On user-provided outputs and bases, the library
+    !! calls `init_like` (a no-op when already conformant), `assign` and `swap`. It never calls
+    !! `free` on a vector it did not create itself.
+    !!
+    !! - `init_like(self, mold)`  :   (deferred) Shape `self` like `mold`.
+    !! - `assign(self, from)`     :   Copy assignment \( \mathbf{x} \leftarrow \mathbf{y} \). Storage of `self`
+    !!                                 is reused. Default: `init_like` followed by `axpby(1, from, 0)`.
+    !! - `swap(self, other)`      :   Exchange the full state of two vectors; both remain valid. Default:
+    !!                                 three `assign` through a temporary vector. Override it to exchange
+    !!                                 storage instead (e.g. `move_alloc`) for a copy-free swap.
+    !! - `free(self)`             :   Release the storage held by the vector. Only ever called by the owner of the vector.
+    !!                                 Types holding allocatable components should override it to deallocate them,
+    !!                                 so that memory is returned immediately rather than when the object goes out of scope.
+    !!
+    !! `assign` and `swap` are declared on the root `abstract_vector` and take `class(abstract_vector)`
+    !! arguments, so that overrides in concrete types use `select type` on the second argument.
+    !!
+    !! Any temporary vector created by the library is released explicitly, with `free` followed by
+    !! `deallocate`, rather than relying on automatic deallocation at the end of its scope.
+    !!
     !! This module also provides the following utility subroutines:
     !!
     !! - `innerprod(X, Y)`                  : Function computing the product \(\mathbf{X}^H \mathbf{y} \) between a Krylov basis `X` and a Krylov vector  (resp. basis) `Y`.
-    !! - `linear_combination(Y, X, V)`      : Subroutine computing the linear combination \( \mathbf{y}_j = \sum_{i=1}^n \mathbf{x}_i v_{ij} \).
+    !! - `linear_combination(Y, X, V)`      : Subroutine computing the linear combination \( \mathbf{y}_j = \sum_{i=1}^n \mathbf{x}_i v_{ij} \)
+    !!                                        in-place into the caller-provided `Y`.
     !! - `axpby_basis(alpha, X, beta, Y)`   : In-place computation of \( \mathbf{Y} \leftarrow \alpha \mathbf{X} + \beta \mathbf{Y} \) where `X` and `Y` are arrays of `abstract_vector`.
     !! - `zero_basis(X)`                    : Zero-out a collection of `abstract_vectors`.
-    !! - `copy_basis(out, from)`            : Copy a collection of `abstract_vectors`.
+    !! - `copy(out, from)`                  : Copy a vector (or, elementally, a collection of vectors) through `assign`. `out` must be pre-allocated.
+    !! - `init_like_basis(out, mold)`       : Initialize size and structure of a collection of `abstract_vectors` based on mold.
+    !! - `free_basis(X)        `            : Free the memory of a collection of `abstract_vectors`.
     !! - `rand_basis(X, ifnorm)`            : Create a collection of random `abstract_vectors`. If `ifnorm = .true.`, the vectors are normalized to have unit-norm.
     !! @warning
     !! The resulting vectors do not form an orthonormal basis. For this purpose use the utility function `initialize_random_orthonormal_basis`.
@@ -54,6 +82,9 @@ module LightKrylov_AbstractVectors
     public :: zero_basis
     public :: copy
     public :: rand_basis
+    public :: init_like_basis
+    public :: free_basis
+    public :: prepare_workspace
     public :: verify_vector_axioms
 
     interface innerprod
@@ -158,12 +189,17 @@ module LightKrylov_AbstractVectors
         !!
         !!  i.e. a set of vectors of the same type as \( \mathbf{X} \).
         !!
+        !!  The output is computed **in-place**: `y` (resp. `Y`) must be allocated by the caller,
+        !!  with `size(Y) == size(B, 2)`. It is shaped like `X(1)` through `init_like` (a no-op if
+        !!  already conformant) and its previous content is overwritten. `y` must not alias any
+        !!  element of `X`.
+        !!
         !!  ### Example
         !!
         !!  ```fortran
         !!      type(my_real_vector), dimension(10) :: X
-        !!      real(dp), dimension(m, n)           :: B
-        !!      type(my_real_vector)                :: Y
+        !!      real(dp), dimension(10, 3)          :: B
+        !!      type(my_real_vector), dimension(3)  :: Y
         !!
         !!      ! ... Whatever your code is doing ...
         !!
@@ -240,6 +276,9 @@ module LightKrylov_AbstractVectors
     interface copy
         !!  This interface provides methods to copy an array `X` of `abstract_vector` into
         !!  another array `Y`. Note that `Y` needs to be pre-allocated.
+        !!  It is an elemental wrapper around `Y(i)%assign(X(i))`, so that it uses the
+        !!  copy-assignment hook of the concrete type (whose default runs `init_like` to make
+        !!  `Y(i)` conformant with `X(i)`).
         !!
         !!  ### Example
         !!
@@ -285,6 +324,80 @@ module LightKrylov_AbstractVectors
         module procedure rand_basis_cdp
     end interface
 
+    interface init_like_basis
+        !!  This interface provides methods to initialize an array `X` of `abstract_vector` 
+        !!  based on the shape of another array `mold` of `abstract_vector`.
+        !!  It is a simple wrapper around `X(i)%init_like(y)`.
+        !!
+        !!  ### Example
+        !!
+        !!  ```fortran
+        !!      type(my_real_vector), dimension(10), allocatable :: X
+        !!      type(my_real_vector) :: mold
+        !!
+        !!      ! ... Your code ...
+        !!
+        !!      allocate(X, mold) ; call init_like_basis(X, mold)
+        !!
+        !!      ! ... Your code ...
+        !!  ```
+        module procedure init_like_basis_rsp
+        module procedure init_like_basis_rdp
+        module procedure init_like_basis_csp
+        module procedure init_like_basis_cdp
+    end interface
+
+    interface free_basis
+        !!  This interface provides methods to free the memory of an array `X` of `abstract_vector`.
+        !!  It is a simple wrapper around `X(i)%free()`.
+        !!
+        !!  ### Example
+        !!
+        !!  ```fortran
+        !!      type(my_real_vector), dimension(10), allocatable :: X
+        !!      type(my_real_vector) :: mold
+        !!
+        !!      allocate(X, mold) ; call init_like_basis(X, mold)
+        !!
+        !!      ! ... Your code ...
+        !!
+        !!      call free_basis(X)
+        !!
+        !!      ! ... Your code ...
+        !!  ```
+        module procedure free_basis_rsp
+        module procedure free_basis_rdp
+        module procedure free_basis_csp
+        module procedure free_basis_cdp
+    end interface
+
+    interface prepare_workspace
+        !!  Check and shape a caller-provided workspace.
+        !!
+        !!  ### Description
+        !!
+        !!  Routines with an optional `work(:)` argument call this on entry. It stops with an
+        !!  error if `size(work) < nwork`, then shapes `work(:nwork)` like `mold` through
+        !!  `init_like` (a no-op for vectors that are already conformant). The library never
+        !!  frees, deallocates or keeps a reference to a caller-provided workspace: its content
+        !!  is undefined on exit, and it can be reused across calls.
+        !!
+        !!  ### Example
+        !!
+        !!  ```fortran
+        !!      type(my_vector), allocatable :: work(:)
+        !!      allocate(work(gmres_work_size(kdim)))
+        !!      call init_like_basis(work, b)          ! optional: done by the solver anyway
+        !!      call gmres(A, b, x, info, options=opts, work=work)
+        !!      ! ... reuse `work` for later solves, then:
+        !!      call free_basis(work)
+        !!  ```
+        module procedure prepare_workspace_rsp
+        module procedure prepare_workspace_rdp
+        module procedure prepare_workspace_csp
+        module procedure prepare_workspace_cdp
+    end interface
+
     interface verify_vector_axioms
         module procedure verify_vector_axioms_rsp
         module procedure verify_vector_axioms_rdp
@@ -299,7 +412,65 @@ module LightKrylov_AbstractVectors
         !!  @warning
         !!  Users should not extend this abstract class to define their own types.
         !!  @endwarning
+        logical :: is_initialized = .false.
+        !! Set by `init_like`, cleared by `free`. Bookkeeping only for the managed CPU types
+        !! here; used by unmanaged-resource (e.g. GPU) extensions to make `free` idempotent.
+        logical :: owns_data      = .true.
+        !! `.false.` marks an alias/view so `free` won't release shared storage. For GPU/
+        !! resource-managing extensions; inert and untested for the CPU types shipped here.
+    contains
+        procedure(abstract_assign), pass(self), deferred, public :: assign
+        !! Copy assignment \( \mathbf{x} \leftarrow \mathbf{y} \) into an existing vector.
+        !! Overridable; the kind-level abstract types provide a generic default.
+        procedure(abstract_swap), pass(self), deferred, public :: swap
+        !! Exchange the full state of two existing vectors; both remain valid.
+        !! Overridable; the kind-level abstract types provide a generic default.
+        procedure, pass(self), public :: free => free_abstract_vector
+        !! Releases the storage owned by `self`. Terminal: after `free`, the only
+        !! valid operation on `self` is another `free` (or `init_like`). Idempotent: safe to call
+        !! on an already-freed vector. The default only clears `is_initialized`, since the
+        !! abstract type cannot see the storage of its extensions. Concrete types should override
+        !! it to deallocate their allocatable components (as `dense_vector` does) or release
+        !! unmanaged resources (e.g. device buffers), behind a guard so the explicit end-of-use
+        !! call and any `final` backstop never double-release.
     end type abstract_vector
+
+    abstract interface
+        subroutine abstract_assign(self, from)
+            !! Abstract interface for the copy assignment `self <- from`.
+            !!
+            !! Contract:
+            !!
+            !! - `self` exists (it may be unshaped) and is reshaped like `from` if needed.
+            !! - On exit, `self` holds a deep copy of the values of `from`; the two vectors share
+            !!   no storage, and later operations on one never affect the other.
+            !! - Storage already held by `self` is reused whenever it is conformant.
+            !! - `self` and `from` must not be the same object.
+            import abstract_vector
+            implicit none(type, external)
+            class(abstract_vector), intent(inout) :: self
+            !! Destination vector.
+            class(abstract_vector), intent(in) :: from
+            !! Source vector.
+        end subroutine abstract_assign
+
+        subroutine abstract_swap(self, other)
+            !! Abstract interface to exchange the content of two vectors.
+            !!
+            !! Contract:
+            !!
+            !! - Both vectors exist and are initialized on entry, and remain valid on exit.
+            !! - On exit, `self` holds what `other` held on entry and vice versa, including
+            !!   ownership (`owns_data`). Nothing is released.
+            !! - `self` and `other` must not be the same object.
+            import abstract_vector
+            implicit none(type, external)
+            class(abstract_vector), intent(inout) :: self
+            !! First vector.
+            class(abstract_vector), intent(inout) :: other
+            !! Second vector.
+        end subroutine abstract_swap
+    end interface
 
     !----------------------------------------------------------------------------
     !-----     Definition of an abstract real(sp) vector with kind=sp     -----
@@ -322,6 +493,16 @@ module LightKrylov_AbstractVectors
         !! Computes the dot product between two `abstract_vector_rsp`.
         procedure(abstract_get_size_rsp), pass(self), deferred, public :: get_size
         !! Return size of specific abstract vector
+        procedure(abstract_init_like_rsp), pass(self), deferred, public :: init_like
+        !! Shapes `self` like `mold`: allocates if unallocated, no-op if already conformant,
+        !! releases and reallocates if the shape differs. Sole guaranteed allocator for
+        !! type-agnostic code; for resource-managing (e.g. GPU) types, this is where device
+        !! buffers are allocated/reshaped/released.
+        procedure, pass(self), public :: assign => assign_rsp
+        !! Default copy assignment: `init_like(from)` followed by `axpby(1, from, 0)`.
+        procedure, pass(self), public :: swap => swap_rsp
+        !! Default swap: three `assign` through a temporary vector (one allocation). Override it
+        !! with a storage exchange (e.g. `move_alloc`) to make it allocation- and copy-free.
         procedure, pass(self), public :: norm => norm_rsp
         !! Computes the norm of the `abstract_vector`.
         procedure, pass(self), public :: add => add_rsp
@@ -391,6 +572,28 @@ module LightKrylov_AbstractVectors
             !! Size of the vector
         end function abstract_get_size_rsp
 
+        subroutine abstract_init_like_rsp(self, mold)
+            !! Abstract interface to shape `self` like `mold`.
+            !!
+            !! Contract — the implementation must leave `self` shaped like `mold`, handling
+            !! three cases:
+            !!
+            !! - `self` unallocated            : allocate internal storage from `mold`'s shape.
+            !! - `self` allocated, conformant  : no-op (cheap fast path; do not reallocate).
+            !! - `self` allocated, nonconformant: release prior storage, then reallocate.
+            !!
+            !! Must be idempotent. This is the sole guaranteed allocator used by type-agnostic
+            !! algorithms, which call it immediately after `allocate(self, mold=...)`. For types
+            !! holding unmanaged resources (e.g. device buffers), this routine owns their
+            !! allocation, reshaping, and release.
+            import abstract_vector_rsp
+            implicit none(type, external)
+            class(abstract_vector_rsp), intent(inout) :: self
+            !! Vector to be shaped.
+            class(abstract_vector_rsp), intent(in) :: mold
+            !! Vector whose shape `self` should match.
+        end subroutine abstract_init_like_rsp
+
     end interface
 
     !----------------------------------------------------------------------------
@@ -414,6 +617,16 @@ module LightKrylov_AbstractVectors
         !! Computes the dot product between two `abstract_vector_rdp`.
         procedure(abstract_get_size_rdp), pass(self), deferred, public :: get_size
         !! Return size of specific abstract vector
+        procedure(abstract_init_like_rdp), pass(self), deferred, public :: init_like
+        !! Shapes `self` like `mold`: allocates if unallocated, no-op if already conformant,
+        !! releases and reallocates if the shape differs. Sole guaranteed allocator for
+        !! type-agnostic code; for resource-managing (e.g. GPU) types, this is where device
+        !! buffers are allocated/reshaped/released.
+        procedure, pass(self), public :: assign => assign_rdp
+        !! Default copy assignment: `init_like(from)` followed by `axpby(1, from, 0)`.
+        procedure, pass(self), public :: swap => swap_rdp
+        !! Default swap: three `assign` through a temporary vector (one allocation). Override it
+        !! with a storage exchange (e.g. `move_alloc`) to make it allocation- and copy-free.
         procedure, pass(self), public :: norm => norm_rdp
         !! Computes the norm of the `abstract_vector`.
         procedure, pass(self), public :: add => add_rdp
@@ -483,6 +696,28 @@ module LightKrylov_AbstractVectors
             !! Size of the vector
         end function abstract_get_size_rdp
 
+        subroutine abstract_init_like_rdp(self, mold)
+            !! Abstract interface to shape `self` like `mold`.
+            !!
+            !! Contract — the implementation must leave `self` shaped like `mold`, handling
+            !! three cases:
+            !!
+            !! - `self` unallocated            : allocate internal storage from `mold`'s shape.
+            !! - `self` allocated, conformant  : no-op (cheap fast path; do not reallocate).
+            !! - `self` allocated, nonconformant: release prior storage, then reallocate.
+            !!
+            !! Must be idempotent. This is the sole guaranteed allocator used by type-agnostic
+            !! algorithms, which call it immediately after `allocate(self, mold=...)`. For types
+            !! holding unmanaged resources (e.g. device buffers), this routine owns their
+            !! allocation, reshaping, and release.
+            import abstract_vector_rdp
+            implicit none(type, external)
+            class(abstract_vector_rdp), intent(inout) :: self
+            !! Vector to be shaped.
+            class(abstract_vector_rdp), intent(in) :: mold
+            !! Vector whose shape `self` should match.
+        end subroutine abstract_init_like_rdp
+
     end interface
 
     !----------------------------------------------------------------------------
@@ -506,6 +741,16 @@ module LightKrylov_AbstractVectors
         !! Computes the dot product between two `abstract_vector_csp`.
         procedure(abstract_get_size_csp), pass(self), deferred, public :: get_size
         !! Return size of specific abstract vector
+        procedure(abstract_init_like_csp), pass(self), deferred, public :: init_like
+        !! Shapes `self` like `mold`: allocates if unallocated, no-op if already conformant,
+        !! releases and reallocates if the shape differs. Sole guaranteed allocator for
+        !! type-agnostic code; for resource-managing (e.g. GPU) types, this is where device
+        !! buffers are allocated/reshaped/released.
+        procedure, pass(self), public :: assign => assign_csp
+        !! Default copy assignment: `init_like(from)` followed by `axpby(1, from, 0)`.
+        procedure, pass(self), public :: swap => swap_csp
+        !! Default swap: three `assign` through a temporary vector (one allocation). Override it
+        !! with a storage exchange (e.g. `move_alloc`) to make it allocation- and copy-free.
         procedure, pass(self), public :: norm => norm_csp
         !! Computes the norm of the `abstract_vector`.
         procedure, pass(self), public :: add => add_csp
@@ -575,6 +820,28 @@ module LightKrylov_AbstractVectors
             !! Size of the vector
         end function abstract_get_size_csp
 
+        subroutine abstract_init_like_csp(self, mold)
+            !! Abstract interface to shape `self` like `mold`.
+            !!
+            !! Contract — the implementation must leave `self` shaped like `mold`, handling
+            !! three cases:
+            !!
+            !! - `self` unallocated            : allocate internal storage from `mold`'s shape.
+            !! - `self` allocated, conformant  : no-op (cheap fast path; do not reallocate).
+            !! - `self` allocated, nonconformant: release prior storage, then reallocate.
+            !!
+            !! Must be idempotent. This is the sole guaranteed allocator used by type-agnostic
+            !! algorithms, which call it immediately after `allocate(self, mold=...)`. For types
+            !! holding unmanaged resources (e.g. device buffers), this routine owns their
+            !! allocation, reshaping, and release.
+            import abstract_vector_csp
+            implicit none(type, external)
+            class(abstract_vector_csp), intent(inout) :: self
+            !! Vector to be shaped.
+            class(abstract_vector_csp), intent(in) :: mold
+            !! Vector whose shape `self` should match.
+        end subroutine abstract_init_like_csp
+
     end interface
 
     !----------------------------------------------------------------------------
@@ -598,6 +865,16 @@ module LightKrylov_AbstractVectors
         !! Computes the dot product between two `abstract_vector_cdp`.
         procedure(abstract_get_size_cdp), pass(self), deferred, public :: get_size
         !! Return size of specific abstract vector
+        procedure(abstract_init_like_cdp), pass(self), deferred, public :: init_like
+        !! Shapes `self` like `mold`: allocates if unallocated, no-op if already conformant,
+        !! releases and reallocates if the shape differs. Sole guaranteed allocator for
+        !! type-agnostic code; for resource-managing (e.g. GPU) types, this is where device
+        !! buffers are allocated/reshaped/released.
+        procedure, pass(self), public :: assign => assign_cdp
+        !! Default copy assignment: `init_like(from)` followed by `axpby(1, from, 0)`.
+        procedure, pass(self), public :: swap => swap_cdp
+        !! Default swap: three `assign` through a temporary vector (one allocation). Override it
+        !! with a storage exchange (e.g. `move_alloc`) to make it allocation- and copy-free.
         procedure, pass(self), public :: norm => norm_cdp
         !! Computes the norm of the `abstract_vector`.
         procedure, pass(self), public :: add => add_cdp
@@ -667,6 +944,28 @@ module LightKrylov_AbstractVectors
             !! Size of the vector
         end function abstract_get_size_cdp
 
+        subroutine abstract_init_like_cdp(self, mold)
+            !! Abstract interface to shape `self` like `mold`.
+            !!
+            !! Contract — the implementation must leave `self` shaped like `mold`, handling
+            !! three cases:
+            !!
+            !! - `self` unallocated            : allocate internal storage from `mold`'s shape.
+            !! - `self` allocated, conformant  : no-op (cheap fast path; do not reallocate).
+            !! - `self` allocated, nonconformant: release prior storage, then reallocate.
+            !!
+            !! Must be idempotent. This is the sole guaranteed allocator used by type-agnostic
+            !! algorithms, which call it immediately after `allocate(self, mold=...)`. For types
+            !! holding unmanaged resources (e.g. device buffers), this routine owns their
+            !! allocation, reshaping, and release.
+            import abstract_vector_cdp
+            implicit none(type, external)
+            class(abstract_vector_cdp), intent(inout) :: self
+            !! Vector to be shaped.
+            class(abstract_vector_cdp), intent(in) :: mold
+            !! Vector whose shape `self` should match.
+        end subroutine abstract_init_like_cdp
+
     end interface
 
 
@@ -675,7 +974,7 @@ module LightKrylov_AbstractVectors
     !----------------------------------------------------------------------------------
 
     type, extends(abstract_vector_rsp), public :: dense_vector_rsp
-        integer :: n
+        integer :: n = 0
         real(sp), allocatable :: data(:)
     contains
         private
@@ -691,13 +990,22 @@ module LightKrylov_AbstractVectors
         !! Computes the dot product between two `abstract_vector_rsp`.
         procedure, pass(self), public :: get_size => dense_get_size_rsp
         !! Return size of specific abstract vector
+        procedure, pass(self), public :: init_like => dense_init_like_rsp
+        !! Initialize `self` like `mold`: allocate if unallocated, no-op if already conformant, 
+        !! release and reallocate if the shape differs.
+        procedure, pass(self), public :: assign => dense_assign_rsp
+        !! Copy assignment through a direct array copy.
+        procedure, pass(self), public :: swap => dense_swap_rsp
+        !! Copy-free swap exchanging the underlying allocations with `move_alloc`.
+        procedure, pass(self), public :: free => dense_free_rsp
+        !! Deallocates the underlying array (idempotent).
     end type dense_vector_rsp
     !----------------------------------------------------------------------------------
     !-----     Convenience vector type to wrap standard Fortran rank-1 arrays     -----
     !----------------------------------------------------------------------------------
 
     type, extends(abstract_vector_rdp), public :: dense_vector_rdp
-        integer :: n
+        integer :: n = 0
         real(dp), allocatable :: data(:)
     contains
         private
@@ -713,13 +1021,22 @@ module LightKrylov_AbstractVectors
         !! Computes the dot product between two `abstract_vector_rdp`.
         procedure, pass(self), public :: get_size => dense_get_size_rdp
         !! Return size of specific abstract vector
+        procedure, pass(self), public :: init_like => dense_init_like_rdp
+        !! Initialize `self` like `mold`: allocate if unallocated, no-op if already conformant, 
+        !! release and reallocate if the shape differs.
+        procedure, pass(self), public :: assign => dense_assign_rdp
+        !! Copy assignment through a direct array copy.
+        procedure, pass(self), public :: swap => dense_swap_rdp
+        !! Copy-free swap exchanging the underlying allocations with `move_alloc`.
+        procedure, pass(self), public :: free => dense_free_rdp
+        !! Deallocates the underlying array (idempotent).
     end type dense_vector_rdp
     !----------------------------------------------------------------------------------
     !-----     Convenience vector type to wrap standard Fortran rank-1 arrays     -----
     !----------------------------------------------------------------------------------
 
     type, extends(abstract_vector_csp), public :: dense_vector_csp
-        integer :: n
+        integer :: n = 0
         complex(sp), allocatable :: data(:)
     contains
         private
@@ -735,13 +1052,22 @@ module LightKrylov_AbstractVectors
         !! Computes the dot product between two `abstract_vector_csp`.
         procedure, pass(self), public :: get_size => dense_get_size_csp
         !! Return size of specific abstract vector
+        procedure, pass(self), public :: init_like => dense_init_like_csp
+        !! Initialize `self` like `mold`: allocate if unallocated, no-op if already conformant, 
+        !! release and reallocate if the shape differs.
+        procedure, pass(self), public :: assign => dense_assign_csp
+        !! Copy assignment through a direct array copy.
+        procedure, pass(self), public :: swap => dense_swap_csp
+        !! Copy-free swap exchanging the underlying allocations with `move_alloc`.
+        procedure, pass(self), public :: free => dense_free_csp
+        !! Deallocates the underlying array (idempotent).
     end type dense_vector_csp
     !----------------------------------------------------------------------------------
     !-----     Convenience vector type to wrap standard Fortran rank-1 arrays     -----
     !----------------------------------------------------------------------------------
 
     type, extends(abstract_vector_cdp), public :: dense_vector_cdp
-        integer :: n
+        integer :: n = 0
         complex(dp), allocatable :: data(:)
     contains
         private
@@ -757,6 +1083,15 @@ module LightKrylov_AbstractVectors
         !! Computes the dot product between two `abstract_vector_cdp`.
         procedure, pass(self), public :: get_size => dense_get_size_cdp
         !! Return size of specific abstract vector
+        procedure, pass(self), public :: init_like => dense_init_like_cdp
+        !! Initialize `self` like `mold`: allocate if unallocated, no-op if already conformant, 
+        !! release and reallocate if the shape differs.
+        procedure, pass(self), public :: assign => dense_assign_cdp
+        !! Copy assignment through a direct array copy.
+        procedure, pass(self), public :: swap => dense_swap_cdp
+        !! Copy-free swap exchanging the underlying allocations with `move_alloc`.
+        procedure, pass(self), public :: free => dense_free_cdp
+        !! Deallocates the underlying array (idempotent).
     end type dense_vector_cdp
 
     interface dense_vector
@@ -768,6 +1103,19 @@ module LightKrylov_AbstractVectors
     public :: dense_vector
 
 contains
+
+    !-------------------------------------------------------------------
+    !-----     TYPE-BOUND PROCEDURES FOR THE ROOT ABSTRACT VECTOR     -----
+    !-------------------------------------------------------------------
+
+    subroutine free_abstract_vector(self)
+        implicit none(type, external)
+        !! Default `free`. The abstract type cannot see the storage of its extensions, so this
+        !! only clears the `is_initialized` flag (making the action terminal). Concrete types
+        !! override it to deallocate their components or release unmanaged resources.
+        class(abstract_vector), intent(inout) :: self
+        self%is_initialized = .false.
+    end subroutine free_abstract_vector
 
     !-----------------------------------------------------------------------
     !-----     TYPE-BOUND PROCEDURES FOR THE ABSTRACT VECTOR TYPES     -----
@@ -811,6 +1159,57 @@ contains
         call self%scal(-one_rsp)
     end subroutine chsgn_rsp
 
+    subroutine assign_rsp(self, from)
+        implicit none(type, external)
+        !! Default copy assignment `self <- from`, built on the user-provided hooks:
+        !! `init_like` (no-op if `self` is already conformant) followed by `axpby(1, from, 0)`.
+        !! Types for which `axpby` with `beta = 0` does not overwrite non-finite values in
+        !! `self`, or that have a cheaper native copy, should override `assign`.
+        class(abstract_vector_rsp), intent(inout) :: self
+        !! Destination vector.
+        class(abstract_vector), intent(in) :: from
+        !! Source vector.
+        select type (from)
+        class is (abstract_vector_rsp)
+            call self%init_like(from)
+            call self%axpby(one_rsp, from, zero_rsp)
+        class default
+            call type_error('from', 'abstract_vector_rsp', 'IN', this_module, &
+                          & 'assign_rsp')
+        end select
+    end subroutine assign_rsp
+
+    subroutine swap_rsp(self, other)
+        implicit none(type, external)
+        !! Default swap through a temporary vector: one allocation and three `assign`.
+        !! Types able to exchange their storage directly should override `swap`.
+        class(abstract_vector_rsp), intent(inout) :: self
+        !! First vector.
+        class(abstract_vector), intent(inout) :: other
+        !! Second vector.
+
+        ! Internal variables.
+        class(abstract_vector_rsp), allocatable :: tmp
+        integer :: iostat
+        character(len=100) :: errmsg
+
+        select type (other)
+        class is (abstract_vector_rsp)
+            allocate(tmp, mold=self, stat=iostat, errmsg=errmsg)
+            call check_allocation(iostat, errmsg, this_module, "swap_rsp")
+            call tmp%init_like(self)
+            call tmp%assign(self)
+            call self%assign(other)
+            call other%assign(tmp)
+            ! Release the content of the temporary, then the temporary itself.
+            call tmp%free()
+            deallocate(tmp)
+        class default
+            call type_error('other', 'abstract_vector_rsp', 'INOUT', this_module, &
+                          & 'swap_rsp')
+        end select
+    end subroutine swap_rsp
+
     function norm_rdp(self) result(alpha)
         implicit none(type, external)
         !! Compute the norm of an `abstract_vector`.
@@ -848,6 +1247,57 @@ contains
         !! Vector whose entries need to change sign.
         call self%scal(-one_rdp)
     end subroutine chsgn_rdp
+
+    subroutine assign_rdp(self, from)
+        implicit none(type, external)
+        !! Default copy assignment `self <- from`, built on the user-provided hooks:
+        !! `init_like` (no-op if `self` is already conformant) followed by `axpby(1, from, 0)`.
+        !! Types for which `axpby` with `beta = 0` does not overwrite non-finite values in
+        !! `self`, or that have a cheaper native copy, should override `assign`.
+        class(abstract_vector_rdp), intent(inout) :: self
+        !! Destination vector.
+        class(abstract_vector), intent(in) :: from
+        !! Source vector.
+        select type (from)
+        class is (abstract_vector_rdp)
+            call self%init_like(from)
+            call self%axpby(one_rdp, from, zero_rdp)
+        class default
+            call type_error('from', 'abstract_vector_rdp', 'IN', this_module, &
+                          & 'assign_rdp')
+        end select
+    end subroutine assign_rdp
+
+    subroutine swap_rdp(self, other)
+        implicit none(type, external)
+        !! Default swap through a temporary vector: one allocation and three `assign`.
+        !! Types able to exchange their storage directly should override `swap`.
+        class(abstract_vector_rdp), intent(inout) :: self
+        !! First vector.
+        class(abstract_vector), intent(inout) :: other
+        !! Second vector.
+
+        ! Internal variables.
+        class(abstract_vector_rdp), allocatable :: tmp
+        integer :: iostat
+        character(len=100) :: errmsg
+
+        select type (other)
+        class is (abstract_vector_rdp)
+            allocate(tmp, mold=self, stat=iostat, errmsg=errmsg)
+            call check_allocation(iostat, errmsg, this_module, "swap_rdp")
+            call tmp%init_like(self)
+            call tmp%assign(self)
+            call self%assign(other)
+            call other%assign(tmp)
+            ! Release the content of the temporary, then the temporary itself.
+            call tmp%free()
+            deallocate(tmp)
+        class default
+            call type_error('other', 'abstract_vector_rdp', 'INOUT', this_module, &
+                          & 'swap_rdp')
+        end select
+    end subroutine swap_rdp
 
     function norm_csp(self) result(alpha)
         implicit none(type, external)
@@ -887,6 +1337,57 @@ contains
         call self%scal(-one_csp)
     end subroutine chsgn_csp
 
+    subroutine assign_csp(self, from)
+        implicit none(type, external)
+        !! Default copy assignment `self <- from`, built on the user-provided hooks:
+        !! `init_like` (no-op if `self` is already conformant) followed by `axpby(1, from, 0)`.
+        !! Types for which `axpby` with `beta = 0` does not overwrite non-finite values in
+        !! `self`, or that have a cheaper native copy, should override `assign`.
+        class(abstract_vector_csp), intent(inout) :: self
+        !! Destination vector.
+        class(abstract_vector), intent(in) :: from
+        !! Source vector.
+        select type (from)
+        class is (abstract_vector_csp)
+            call self%init_like(from)
+            call self%axpby(one_csp, from, zero_csp)
+        class default
+            call type_error('from', 'abstract_vector_csp', 'IN', this_module, &
+                          & 'assign_csp')
+        end select
+    end subroutine assign_csp
+
+    subroutine swap_csp(self, other)
+        implicit none(type, external)
+        !! Default swap through a temporary vector: one allocation and three `assign`.
+        !! Types able to exchange their storage directly should override `swap`.
+        class(abstract_vector_csp), intent(inout) :: self
+        !! First vector.
+        class(abstract_vector), intent(inout) :: other
+        !! Second vector.
+
+        ! Internal variables.
+        class(abstract_vector_csp), allocatable :: tmp
+        integer :: iostat
+        character(len=100) :: errmsg
+
+        select type (other)
+        class is (abstract_vector_csp)
+            allocate(tmp, mold=self, stat=iostat, errmsg=errmsg)
+            call check_allocation(iostat, errmsg, this_module, "swap_csp")
+            call tmp%init_like(self)
+            call tmp%assign(self)
+            call self%assign(other)
+            call other%assign(tmp)
+            ! Release the content of the temporary, then the temporary itself.
+            call tmp%free()
+            deallocate(tmp)
+        class default
+            call type_error('other', 'abstract_vector_csp', 'INOUT', this_module, &
+                          & 'swap_csp')
+        end select
+    end subroutine swap_csp
+
     function norm_cdp(self) result(alpha)
         implicit none(type, external)
         !! Compute the norm of an `abstract_vector`.
@@ -925,6 +1426,57 @@ contains
         call self%scal(-one_cdp)
     end subroutine chsgn_cdp
 
+    subroutine assign_cdp(self, from)
+        implicit none(type, external)
+        !! Default copy assignment `self <- from`, built on the user-provided hooks:
+        !! `init_like` (no-op if `self` is already conformant) followed by `axpby(1, from, 0)`.
+        !! Types for which `axpby` with `beta = 0` does not overwrite non-finite values in
+        !! `self`, or that have a cheaper native copy, should override `assign`.
+        class(abstract_vector_cdp), intent(inout) :: self
+        !! Destination vector.
+        class(abstract_vector), intent(in) :: from
+        !! Source vector.
+        select type (from)
+        class is (abstract_vector_cdp)
+            call self%init_like(from)
+            call self%axpby(one_cdp, from, zero_cdp)
+        class default
+            call type_error('from', 'abstract_vector_cdp', 'IN', this_module, &
+                          & 'assign_cdp')
+        end select
+    end subroutine assign_cdp
+
+    subroutine swap_cdp(self, other)
+        implicit none(type, external)
+        !! Default swap through a temporary vector: one allocation and three `assign`.
+        !! Types able to exchange their storage directly should override `swap`.
+        class(abstract_vector_cdp), intent(inout) :: self
+        !! First vector.
+        class(abstract_vector), intent(inout) :: other
+        !! Second vector.
+
+        ! Internal variables.
+        class(abstract_vector_cdp), allocatable :: tmp
+        integer :: iostat
+        character(len=100) :: errmsg
+
+        select type (other)
+        class is (abstract_vector_cdp)
+            allocate(tmp, mold=self, stat=iostat, errmsg=errmsg)
+            call check_allocation(iostat, errmsg, this_module, "swap_cdp")
+            call tmp%init_like(self)
+            call tmp%assign(self)
+            call self%assign(other)
+            call other%assign(tmp)
+            ! Release the content of the temporary, then the temporary itself.
+            call tmp%free()
+            deallocate(tmp)
+        class default
+            call type_error('other', 'abstract_vector_cdp', 'INOUT', this_module, &
+                          & 'swap_cdp')
+        end select
+    end subroutine swap_cdp
+
 
     !--------------------------------------------------------------------------------
     !-----     TYPE-BOUND PROCEDURES FOR THE CONVENIENCE DENSE VECTOR TYPES     -----
@@ -935,6 +1487,7 @@ contains
         real(sp), intent(in) :: x(:)
         type(dense_vector_rsp) :: vec
         vec%n = size(x) ; vec%data = x
+        vec%is_initialized = .true.
     end function initialize_dense_vector_from_array_rsp
 
     subroutine dense_zero_rsp(self)
@@ -955,14 +1508,19 @@ contains
         logical, optional, intent(in) :: ifnorm
         integer :: iostat
         real(sp) :: alpha
-        logical :: normalize
         character(len=100) :: errmsg
-        call random_number(self%data)
-        normalize = optval(ifnorm, .false.)
-        if (normalize) then
-            alpha = self%norm()
-            call self%scal(one_rsp/alpha)
-        end if
+
+        ! Make sure the storage exists (same convention as `dense_zero`).
+        if (.not. allocated(self%data)) then
+            allocate(self%data(self%n), stat=iostat, errmsg=errmsg)
+            call check_allocation(iostat, errmsg, this_module, "dense_rand_rsp")
+        endif
+
+        ! Fill with random entries.
+        call random_number(self%data); self%data = 2.0_sp*self%data - 1.0_sp
+
+        ! Normalize if requested.
+        if (optval(ifnorm, .false.)) call self%scal(one_rsp / self%norm())
     end subroutine dense_rand_rsp
 
     subroutine dense_scal_rsp(self, alpha)
@@ -985,13 +1543,18 @@ contains
         if(.not. allocated(self%data)) then
             allocate(self%data(m), source=zero_rsp, stat=iostat, errmsg=errmsg)
             call check_allocation(iostat, errmsg, this_module, "dense_axpby_rsp")
+            self%n = m ; self%is_initialized = .true.
         endif
         n = self%get_size()
-        if (m /= n) call stop_error("Inconsistent size between the two vectors.")
+        if (m /= n) call stop_error("Inconsistent size between the two vectors.", this_module, 'dense_axpby_rsp')
 
         select type (vec)
         type is(dense_vector_rsp)
-            if (beta /= zero_rsp) call self%scal(beta)
+            if (beta == zero_rsp) then
+                self%data = zero_rsp
+            else
+                call self%scal(beta)
+            end if
             call axpy(n, alpha, vec%data, 1, self%data, 1)
         class default
             call type_error('vec','dense_vector_rsp','IN',this_module,'dense_axpby_rsp')
@@ -1017,14 +1580,101 @@ contains
         implicit none(type, external)
         class(dense_vector_rsp), intent(in) :: self
         integer :: n
-        n = size(self%data)
+        if (.not. allocated(self%data)) then
+            n = 0
+        else
+            n = size(self%data)
+        end if
     end function dense_get_size_rsp
+
+    subroutine dense_init_like_rsp(self, mold)
+        implicit none(type, external)
+        !! Shape `self` like `mold` (three cases: allocate / no-op / reallocate).
+        class(dense_vector_rsp), intent(inout) :: self
+        class(abstract_vector_rsp), intent(in)  :: mold
+        integer :: m, iostat
+        character(len=100) :: errmsg
+
+        ! mold must be the same concrete type to read its size.
+        select type (mold)
+        type is (dense_vector_rsp)
+            m = mold%get_size()
+        class default
+            call type_error('mold','dense_vector_rsp','IN',this_module,'dense_init_like_rsp')
+        end select
+
+        if (.not. allocated(self%data)) then
+            ! Case 1: unallocated -> allocate.
+            allocate(self%data(m), stat=iostat, errmsg=errmsg)
+            call check_allocation(iostat, errmsg, this_module, "dense_init_like_rsp")
+        else if (size(self%data) /= m) then
+            ! Case 3: allocated but nonconformant -> release, reallocate.
+            deallocate(self%data)
+            allocate(self%data(m), stat=iostat, errmsg=errmsg)
+            call check_allocation(iostat, errmsg, this_module, "dense_init_like_rsp")
+        end if
+        ! Case 2: allocated and conformant -> fall through, no realloc.
+
+        self%n = m
+        self%is_initialized = .true.
+    end subroutine dense_init_like_rsp
+
+    subroutine dense_assign_rsp(self, from)
+        implicit none(type, external)
+        !! Copy assignment through a direct array copy (storage of `self` reused if conformant).
+        class(dense_vector_rsp), intent(inout) :: self
+        class(abstract_vector), intent(in) :: from
+        select type (from)
+        type is (dense_vector_rsp)
+            call self%init_like(from)
+            self%data(:) = from%data(:)
+        class default
+            call type_error('from', 'dense_vector_rsp', 'IN', this_module, &
+                          & 'dense_assign_rsp')
+        end select
+    end subroutine dense_assign_rsp
+
+    subroutine dense_swap_rsp(self, other)
+        implicit none(type, external)
+        !! Copy-free swap: the two allocations change hands through `move_alloc`, so that no
+        !! data is copied and nothing is allocated.
+        class(dense_vector_rsp), intent(inout) :: self
+        class(abstract_vector), intent(inout) :: other
+        real(sp), allocatable :: tmp(:)
+        integer :: n
+        logical :: flag
+        select type (other)
+        type is (dense_vector_rsp)
+            call move_alloc(self%data, tmp)
+            call move_alloc(other%data, self%data)
+            call move_alloc(tmp, other%data)
+            ! `tmp` is unallocated after the last `move_alloc`: nothing to release.
+            n = self%n ; self%n = other%n ; other%n = n
+            flag = self%is_initialized ; self%is_initialized = other%is_initialized ; other%is_initialized = flag
+            flag = self%owns_data ; self%owns_data = other%owns_data ; other%owns_data = flag
+        class default
+            call type_error('other', 'dense_vector_rsp', 'INOUT', this_module, &
+                          & 'dense_swap_rsp')
+        end select
+    end subroutine dense_swap_rsp
+
+    subroutine dense_free_rsp(self)
+        implicit none(type, external)
+        !! Deallocates the underlying array so that its memory is returned immediately, rather
+        !! than when the object itself goes out of scope. Idempotent; `init_like` reallocates.
+        !! An allocatable component can never alias another vector, so `owns_data` plays no role.
+        class(dense_vector_rsp), intent(inout) :: self
+        if (allocated(self%data)) deallocate(self%data)
+        self%n = 0
+        self%is_initialized = .false.
+    end subroutine dense_free_rsp
 
     function initialize_dense_vector_from_array_rdp(x) result(vec)
         implicit none(type, external)
         real(dp), intent(in) :: x(:)
         type(dense_vector_rdp) :: vec
         vec%n = size(x) ; vec%data = x
+        vec%is_initialized = .true.
     end function initialize_dense_vector_from_array_rdp
 
     subroutine dense_zero_rdp(self)
@@ -1045,14 +1695,19 @@ contains
         logical, optional, intent(in) :: ifnorm
         integer :: iostat
         real(dp) :: alpha
-        logical :: normalize
         character(len=100) :: errmsg
-        call random_number(self%data)
-        normalize = optval(ifnorm, .false.)
-        if (normalize) then
-            alpha = self%norm()
-            call self%scal(one_rdp/alpha)
-        end if
+
+        ! Make sure the storage exists (same convention as `dense_zero`).
+        if (.not. allocated(self%data)) then
+            allocate(self%data(self%n), stat=iostat, errmsg=errmsg)
+            call check_allocation(iostat, errmsg, this_module, "dense_rand_rdp")
+        endif
+
+        ! Fill with random entries.
+        call random_number(self%data); self%data = 2.0_dp*self%data - 1.0_dp
+
+        ! Normalize if requested.
+        if (optval(ifnorm, .false.)) call self%scal(one_rdp / self%norm())
     end subroutine dense_rand_rdp
 
     subroutine dense_scal_rdp(self, alpha)
@@ -1075,13 +1730,18 @@ contains
         if(.not. allocated(self%data)) then
             allocate(self%data(m), source=zero_rdp, stat=iostat, errmsg=errmsg)
             call check_allocation(iostat, errmsg, this_module, "dense_axpby_rdp")
+            self%n = m ; self%is_initialized = .true.
         endif
         n = self%get_size()
-        if (m /= n) call stop_error("Inconsistent size between the two vectors.")
+        if (m /= n) call stop_error("Inconsistent size between the two vectors.", this_module, 'dense_axpby_rdp')
 
         select type (vec)
         type is(dense_vector_rdp)
-            if (beta /= zero_rdp) call self%scal(beta)
+            if (beta == zero_rdp) then
+                self%data = zero_rdp
+            else
+                call self%scal(beta)
+            end if
             call axpy(n, alpha, vec%data, 1, self%data, 1)
         class default
             call type_error('vec','dense_vector_rdp','IN',this_module,'dense_axpby_rdp')
@@ -1107,14 +1767,101 @@ contains
         implicit none(type, external)
         class(dense_vector_rdp), intent(in) :: self
         integer :: n
-        n = size(self%data)
+        if (.not. allocated(self%data)) then
+            n = 0
+        else
+            n = size(self%data)
+        end if
     end function dense_get_size_rdp
+
+    subroutine dense_init_like_rdp(self, mold)
+        implicit none(type, external)
+        !! Shape `self` like `mold` (three cases: allocate / no-op / reallocate).
+        class(dense_vector_rdp), intent(inout) :: self
+        class(abstract_vector_rdp), intent(in)  :: mold
+        integer :: m, iostat
+        character(len=100) :: errmsg
+
+        ! mold must be the same concrete type to read its size.
+        select type (mold)
+        type is (dense_vector_rdp)
+            m = mold%get_size()
+        class default
+            call type_error('mold','dense_vector_rdp','IN',this_module,'dense_init_like_rdp')
+        end select
+
+        if (.not. allocated(self%data)) then
+            ! Case 1: unallocated -> allocate.
+            allocate(self%data(m), stat=iostat, errmsg=errmsg)
+            call check_allocation(iostat, errmsg, this_module, "dense_init_like_rdp")
+        else if (size(self%data) /= m) then
+            ! Case 3: allocated but nonconformant -> release, reallocate.
+            deallocate(self%data)
+            allocate(self%data(m), stat=iostat, errmsg=errmsg)
+            call check_allocation(iostat, errmsg, this_module, "dense_init_like_rdp")
+        end if
+        ! Case 2: allocated and conformant -> fall through, no realloc.
+
+        self%n = m
+        self%is_initialized = .true.
+    end subroutine dense_init_like_rdp
+
+    subroutine dense_assign_rdp(self, from)
+        implicit none(type, external)
+        !! Copy assignment through a direct array copy (storage of `self` reused if conformant).
+        class(dense_vector_rdp), intent(inout) :: self
+        class(abstract_vector), intent(in) :: from
+        select type (from)
+        type is (dense_vector_rdp)
+            call self%init_like(from)
+            self%data(:) = from%data(:)
+        class default
+            call type_error('from', 'dense_vector_rdp', 'IN', this_module, &
+                          & 'dense_assign_rdp')
+        end select
+    end subroutine dense_assign_rdp
+
+    subroutine dense_swap_rdp(self, other)
+        implicit none(type, external)
+        !! Copy-free swap: the two allocations change hands through `move_alloc`, so that no
+        !! data is copied and nothing is allocated.
+        class(dense_vector_rdp), intent(inout) :: self
+        class(abstract_vector), intent(inout) :: other
+        real(dp), allocatable :: tmp(:)
+        integer :: n
+        logical :: flag
+        select type (other)
+        type is (dense_vector_rdp)
+            call move_alloc(self%data, tmp)
+            call move_alloc(other%data, self%data)
+            call move_alloc(tmp, other%data)
+            ! `tmp` is unallocated after the last `move_alloc`: nothing to release.
+            n = self%n ; self%n = other%n ; other%n = n
+            flag = self%is_initialized ; self%is_initialized = other%is_initialized ; other%is_initialized = flag
+            flag = self%owns_data ; self%owns_data = other%owns_data ; other%owns_data = flag
+        class default
+            call type_error('other', 'dense_vector_rdp', 'INOUT', this_module, &
+                          & 'dense_swap_rdp')
+        end select
+    end subroutine dense_swap_rdp
+
+    subroutine dense_free_rdp(self)
+        implicit none(type, external)
+        !! Deallocates the underlying array so that its memory is returned immediately, rather
+        !! than when the object itself goes out of scope. Idempotent; `init_like` reallocates.
+        !! An allocatable component can never alias another vector, so `owns_data` plays no role.
+        class(dense_vector_rdp), intent(inout) :: self
+        if (allocated(self%data)) deallocate(self%data)
+        self%n = 0
+        self%is_initialized = .false.
+    end subroutine dense_free_rdp
 
     function initialize_dense_vector_from_array_csp(x) result(vec)
         implicit none(type, external)
         complex(sp), intent(in) :: x(:)
         type(dense_vector_csp) :: vec
         vec%n = size(x) ; vec%data = x
+        vec%is_initialized = .true.
     end function initialize_dense_vector_from_array_csp
 
     subroutine dense_zero_csp(self)
@@ -1135,18 +1882,24 @@ contains
         logical, optional, intent(in) :: ifnorm
         integer :: iostat
         real(sp) :: alpha
-        logical :: normalize
         character(len=100) :: errmsg
         real(sp), allocatable :: y(:, :)
+
+        ! Make sure the storage exists (same convention as `dense_zero`).
+        if (.not. allocated(self%data)) then
+            allocate(self%data(self%n), stat=iostat, errmsg=errmsg)
+            call check_allocation(iostat, errmsg, this_module, "dense_rand_csp")
+        endif
+
+        ! Fill with random entries.
         allocate(y(size(self%data), 2), stat=iostat, errmsg=errmsg)
         call check_allocation(iostat, errmsg, this_module, "dense_rand_csp")
         call random_number(y)
-        self%data%re = y(:, 1) ; self%data%im = y(:, 2)
-        normalize = optval(ifnorm, .false.)
-        if (normalize) then
-            alpha = self%norm()
-            call self%scal(one_csp/alpha)
-        end if
+        self%data%re = 2.0_sp*y(:, 1) - 1.0_sp ; self%data%im = 2.0_sp*y(:, 2) - 1.0_sp
+        deallocate(y)
+
+        ! Normalize if requested.
+        if (optval(ifnorm, .false.)) call self%scal(one_csp / self%norm())
     end subroutine dense_rand_csp
 
     subroutine dense_scal_csp(self, alpha)
@@ -1169,13 +1922,18 @@ contains
         if(.not. allocated(self%data)) then
             allocate(self%data(m), source=zero_csp, stat=iostat, errmsg=errmsg)
             call check_allocation(iostat, errmsg, this_module, "dense_axpby_csp")
+            self%n = m ; self%is_initialized = .true.
         endif
         n = self%get_size()
-        if (m /= n) call stop_error("Inconsistent size between the two vectors.")
+        if (m /= n) call stop_error("Inconsistent size between the two vectors.", this_module, 'dense_axpby_csp')
 
         select type (vec)
         type is(dense_vector_csp)
-            if (beta /= zero_csp) call self%scal(beta)
+            if (beta == zero_csp) then
+                self%data = zero_csp
+            else
+                call self%scal(beta)
+            end if
             call axpy(n, alpha, vec%data, 1, self%data, 1)
         class default
             call type_error('vec','dense_vector_csp','IN',this_module,'dense_axpby_csp')
@@ -1201,14 +1959,101 @@ contains
         implicit none(type, external)
         class(dense_vector_csp), intent(in) :: self
         integer :: n
-        n = size(self%data)
+        if (.not. allocated(self%data)) then
+            n = 0
+        else
+            n = size(self%data)
+        end if
     end function dense_get_size_csp
+
+    subroutine dense_init_like_csp(self, mold)
+        implicit none(type, external)
+        !! Shape `self` like `mold` (three cases: allocate / no-op / reallocate).
+        class(dense_vector_csp), intent(inout) :: self
+        class(abstract_vector_csp), intent(in)  :: mold
+        integer :: m, iostat
+        character(len=100) :: errmsg
+
+        ! mold must be the same concrete type to read its size.
+        select type (mold)
+        type is (dense_vector_csp)
+            m = mold%get_size()
+        class default
+            call type_error('mold','dense_vector_csp','IN',this_module,'dense_init_like_csp')
+        end select
+
+        if (.not. allocated(self%data)) then
+            ! Case 1: unallocated -> allocate.
+            allocate(self%data(m), stat=iostat, errmsg=errmsg)
+            call check_allocation(iostat, errmsg, this_module, "dense_init_like_csp")
+        else if (size(self%data) /= m) then
+            ! Case 3: allocated but nonconformant -> release, reallocate.
+            deallocate(self%data)
+            allocate(self%data(m), stat=iostat, errmsg=errmsg)
+            call check_allocation(iostat, errmsg, this_module, "dense_init_like_csp")
+        end if
+        ! Case 2: allocated and conformant -> fall through, no realloc.
+
+        self%n = m
+        self%is_initialized = .true.
+    end subroutine dense_init_like_csp
+
+    subroutine dense_assign_csp(self, from)
+        implicit none(type, external)
+        !! Copy assignment through a direct array copy (storage of `self` reused if conformant).
+        class(dense_vector_csp), intent(inout) :: self
+        class(abstract_vector), intent(in) :: from
+        select type (from)
+        type is (dense_vector_csp)
+            call self%init_like(from)
+            self%data(:) = from%data(:)
+        class default
+            call type_error('from', 'dense_vector_csp', 'IN', this_module, &
+                          & 'dense_assign_csp')
+        end select
+    end subroutine dense_assign_csp
+
+    subroutine dense_swap_csp(self, other)
+        implicit none(type, external)
+        !! Copy-free swap: the two allocations change hands through `move_alloc`, so that no
+        !! data is copied and nothing is allocated.
+        class(dense_vector_csp), intent(inout) :: self
+        class(abstract_vector), intent(inout) :: other
+        complex(sp), allocatable :: tmp(:)
+        integer :: n
+        logical :: flag
+        select type (other)
+        type is (dense_vector_csp)
+            call move_alloc(self%data, tmp)
+            call move_alloc(other%data, self%data)
+            call move_alloc(tmp, other%data)
+            ! `tmp` is unallocated after the last `move_alloc`: nothing to release.
+            n = self%n ; self%n = other%n ; other%n = n
+            flag = self%is_initialized ; self%is_initialized = other%is_initialized ; other%is_initialized = flag
+            flag = self%owns_data ; self%owns_data = other%owns_data ; other%owns_data = flag
+        class default
+            call type_error('other', 'dense_vector_csp', 'INOUT', this_module, &
+                          & 'dense_swap_csp')
+        end select
+    end subroutine dense_swap_csp
+
+    subroutine dense_free_csp(self)
+        implicit none(type, external)
+        !! Deallocates the underlying array so that its memory is returned immediately, rather
+        !! than when the object itself goes out of scope. Idempotent; `init_like` reallocates.
+        !! An allocatable component can never alias another vector, so `owns_data` plays no role.
+        class(dense_vector_csp), intent(inout) :: self
+        if (allocated(self%data)) deallocate(self%data)
+        self%n = 0
+        self%is_initialized = .false.
+    end subroutine dense_free_csp
 
     function initialize_dense_vector_from_array_cdp(x) result(vec)
         implicit none(type, external)
         complex(dp), intent(in) :: x(:)
         type(dense_vector_cdp) :: vec
         vec%n = size(x) ; vec%data = x
+        vec%is_initialized = .true.
     end function initialize_dense_vector_from_array_cdp
 
     subroutine dense_zero_cdp(self)
@@ -1229,18 +2074,24 @@ contains
         logical, optional, intent(in) :: ifnorm
         integer :: iostat
         real(dp) :: alpha
-        logical :: normalize
         character(len=100) :: errmsg
         real(dp), allocatable :: y(:, :)
+
+        ! Make sure the storage exists (same convention as `dense_zero`).
+        if (.not. allocated(self%data)) then
+            allocate(self%data(self%n), stat=iostat, errmsg=errmsg)
+            call check_allocation(iostat, errmsg, this_module, "dense_rand_cdp")
+        endif
+
+        ! Fill with random entries.
         allocate(y(size(self%data), 2), stat=iostat, errmsg=errmsg)
         call check_allocation(iostat, errmsg, this_module, "dense_rand_cdp")
         call random_number(y)
-        self%data%re = y(:, 1) ; self%data%im = y(:, 2)
-        normalize = optval(ifnorm, .false.)
-        if (normalize) then
-            alpha = self%norm()
-            call self%scal(one_cdp/alpha)
-        end if
+        self%data%re = 2.0_dp*y(:, 1) - 1.0_dp ; self%data%im = 2.0_dp*y(:, 2) - 1.0_dp
+        deallocate(y)
+
+        ! Normalize if requested.
+        if (optval(ifnorm, .false.)) call self%scal(one_cdp / self%norm())
     end subroutine dense_rand_cdp
 
     subroutine dense_scal_cdp(self, alpha)
@@ -1263,13 +2114,18 @@ contains
         if(.not. allocated(self%data)) then
             allocate(self%data(m), source=zero_cdp, stat=iostat, errmsg=errmsg)
             call check_allocation(iostat, errmsg, this_module, "dense_axpby_cdp")
+            self%n = m ; self%is_initialized = .true.
         endif
         n = self%get_size()
-        if (m /= n) call stop_error("Inconsistent size between the two vectors.")
+        if (m /= n) call stop_error("Inconsistent size between the two vectors.", this_module, 'dense_axpby_cdp')
 
         select type (vec)
         type is(dense_vector_cdp)
-            if (beta /= zero_cdp) call self%scal(beta)
+            if (beta == zero_cdp) then
+                self%data = zero_cdp
+            else
+                call self%scal(beta)
+            end if
             call axpy(n, alpha, vec%data, 1, self%data, 1)
         class default
             call type_error('vec','dense_vector_cdp','IN',this_module,'dense_axpby_cdp')
@@ -1295,8 +2151,94 @@ contains
         implicit none(type, external)
         class(dense_vector_cdp), intent(in) :: self
         integer :: n
-        n = size(self%data)
+        if (.not. allocated(self%data)) then
+            n = 0
+        else
+            n = size(self%data)
+        end if
     end function dense_get_size_cdp
+
+    subroutine dense_init_like_cdp(self, mold)
+        implicit none(type, external)
+        !! Shape `self` like `mold` (three cases: allocate / no-op / reallocate).
+        class(dense_vector_cdp), intent(inout) :: self
+        class(abstract_vector_cdp), intent(in)  :: mold
+        integer :: m, iostat
+        character(len=100) :: errmsg
+
+        ! mold must be the same concrete type to read its size.
+        select type (mold)
+        type is (dense_vector_cdp)
+            m = mold%get_size()
+        class default
+            call type_error('mold','dense_vector_cdp','IN',this_module,'dense_init_like_cdp')
+        end select
+
+        if (.not. allocated(self%data)) then
+            ! Case 1: unallocated -> allocate.
+            allocate(self%data(m), stat=iostat, errmsg=errmsg)
+            call check_allocation(iostat, errmsg, this_module, "dense_init_like_cdp")
+        else if (size(self%data) /= m) then
+            ! Case 3: allocated but nonconformant -> release, reallocate.
+            deallocate(self%data)
+            allocate(self%data(m), stat=iostat, errmsg=errmsg)
+            call check_allocation(iostat, errmsg, this_module, "dense_init_like_cdp")
+        end if
+        ! Case 2: allocated and conformant -> fall through, no realloc.
+
+        self%n = m
+        self%is_initialized = .true.
+    end subroutine dense_init_like_cdp
+
+    subroutine dense_assign_cdp(self, from)
+        implicit none(type, external)
+        !! Copy assignment through a direct array copy (storage of `self` reused if conformant).
+        class(dense_vector_cdp), intent(inout) :: self
+        class(abstract_vector), intent(in) :: from
+        select type (from)
+        type is (dense_vector_cdp)
+            call self%init_like(from)
+            self%data(:) = from%data(:)
+        class default
+            call type_error('from', 'dense_vector_cdp', 'IN', this_module, &
+                          & 'dense_assign_cdp')
+        end select
+    end subroutine dense_assign_cdp
+
+    subroutine dense_swap_cdp(self, other)
+        implicit none(type, external)
+        !! Copy-free swap: the two allocations change hands through `move_alloc`, so that no
+        !! data is copied and nothing is allocated.
+        class(dense_vector_cdp), intent(inout) :: self
+        class(abstract_vector), intent(inout) :: other
+        complex(dp), allocatable :: tmp(:)
+        integer :: n
+        logical :: flag
+        select type (other)
+        type is (dense_vector_cdp)
+            call move_alloc(self%data, tmp)
+            call move_alloc(other%data, self%data)
+            call move_alloc(tmp, other%data)
+            ! `tmp` is unallocated after the last `move_alloc`: nothing to release.
+            n = self%n ; self%n = other%n ; other%n = n
+            flag = self%is_initialized ; self%is_initialized = other%is_initialized ; other%is_initialized = flag
+            flag = self%owns_data ; self%owns_data = other%owns_data ; other%owns_data = flag
+        class default
+            call type_error('other', 'dense_vector_cdp', 'INOUT', this_module, &
+                          & 'dense_swap_cdp')
+        end select
+    end subroutine dense_swap_cdp
+
+    subroutine dense_free_cdp(self)
+        implicit none(type, external)
+        !! Deallocates the underlying array so that its memory is returned immediately, rather
+        !! than when the object itself goes out of scope. Idempotent; `init_like` reallocates.
+        !! An allocatable component can never alias another vector, so `owns_data` plays no role.
+        class(dense_vector_cdp), intent(inout) :: self
+        if (allocated(self%data)) deallocate(self%data)
+        self%n = 0
+        self%is_initialized = .false.
+    end subroutine dense_free_cdp
 
 
     !--------------------------------------
@@ -1304,32 +2246,33 @@ contains
     !--------------------------------------
 
     subroutine linear_combination_vector_rsp(y, X, v)
-        !! Given `X` and `v`, this function return \( \mathbf{y} = \mathbf{Xv} \) where
+        !! Given `X` and `v`, this function computes in-place \( \mathbf{y} = \mathbf{Xv} \) where
         !! `y` is an `abstract_vector`, `X` an array of `abstract_vector` and `v` a
         !! Fortran array containing the coefficients of the linear combination.
+        !! `y` is provided (allocated) by the caller and must not alias any element of `X`.
         implicit none(type, external)
-        class(abstract_vector_rsp), allocatable, intent(out) :: y
-        !! Ouput vector.
+        class(abstract_vector_rsp), intent(inout) :: y
+        !! Ouput vector. Shaped like `X(1)` (no-op if conformant); its content is overwritten.
         class(abstract_vector_rsp), intent(in) :: X(:)
         !! Krylov basis.
         real(sp), intent(in) :: v(:)
         !! Coordinates of `y` in the Krylov basis `X`.
 
         ! Internal variables
-        integer :: i, iostat
-        character(len=100) :: errmsg
+        integer :: i
 
         ! Check sizes.
         if (size(X) /= size(v)) then
             call stop_error("Krylov basis X and low-dimensional vector v have different sizes.", &
                               & this_module, 'linear_combination_vector_rsp')
         endif
-
-        ! Initialize output vector.
-        if (.not. allocated(y)) then
-            allocate(y, source=X(1), stat=iostat, errmsg=errmsg)
-            call check_allocation(iostat, errmsg, this_module, "linear_combination_vector_rsp")
+        if (size(X) == 0) then
+            call stop_error("Krylov basis X is empty.", &
+                              & this_module, 'linear_combination_vector_rsp')
         endif
+
+        ! Shape output vector.
+        call y%init_like(X(1))
         call y%zero()
         ! Compute linear combination.
         do i = 1, size(X)
@@ -1338,39 +2281,40 @@ contains
     end subroutine linear_combination_vector_rsp
 
     subroutine linear_combination_matrix_rsp(Y, X, B)
-        !! Given `X` and `B`, this function computes \(\mathbf{Y} = \mathbf{XB} \) where
+        !! Given `X` and `B`, this function computes in-place \(\mathbf{Y} = \mathbf{XB} \) where
         !! `X` and `Y` are arrays of `abstract_vector`, and `B` is a 2D Fortran array.
+        !! `Y` is provided (allocated) by the caller with `size(Y) == size(B, 2)` and must not
+        !! alias any element of `X`.
         implicit none(type, external)
-        class(abstract_vector_rsp), allocatable, intent(out) :: Y(:)
-        !! Output matrix.
+        class(abstract_vector_rsp), intent(inout) :: Y(:)
+        !! Output matrix. Shaped like `X(1)` (no-op if conformant); its content is overwritten.
         class(abstract_vector_rsp), intent(in) :: X(:)
         !! Krylov basis.
         real(sp), intent(in) :: B(:, :)
         !! Coefficients of the linear combinations.
 
         ! Internal variables.
-        integer :: i, j, iostat
-        character(len=100) :: errmsg
+        integer :: i, j
 
         ! Check sizes.
         if (size(X) /= size(B, 1)) then
             call stop_error("Krylov basis X and combination matrix B have incompatible sizes.", &
                             this_module, 'linear_combination_matrix_rsp')
         endif
-
-        ! Initialize output basis.
-        if (.not. allocated(Y)) then
-            allocate(Y(size(B, 2)), source=X(1), stat=iostat, errmsg=errmsg)
-            call check_allocation(iostat, errmsg, this_module, "linear_combination_matrix_rsp")
-        else
-            if (size(Y) /= size(B, 2)) then
-                call stop_error("Krylov basis Y and combination matrix B have incompatible sizes.", &
-                                this_module, 'linear_combination_matrix_rsp')
-            endif
+        if (size(Y) /= size(B, 2)) then
+            call stop_error("Output basis Y and combination matrix B have incompatible sizes.", &
+                            this_module, 'linear_combination_matrix_rsp')
+        endif
+        if (size(X) == 0) then
+            call stop_error("Krylov basis X is empty.", &
+                            this_module, 'linear_combination_matrix_rsp')
         endif
 
+        ! Shape output basis.
+        call init_like_basis(Y, X(1))
+
+        call zero_basis(Y)
         do j = 1, size(Y)
-            call Y(j)%zero()
             do i = 1, size(X)
                 call Y(j)%axpby(B(i, j), X(i), one_rsp) ! y(j) = B(i,j)*X(i) + y(j)
             enddo
@@ -1452,10 +2396,44 @@ contains
     impure elemental subroutine copy_vector_rsp(out, from)
         implicit none(type, external)
         class(abstract_vector_rsp), intent(in) :: from
-        class(abstract_vector_rsp), intent(out) :: out
-        ! Copy array.
-        call out%axpby(one_rsp, from, zero_rsp)
+        class(abstract_vector_rsp), intent(inout) :: out
+        ! Dispatch to the copy-assignment hook of the concrete type.
+        call out%assign(from)
     end subroutine copy_vector_rsp
+
+    impure elemental subroutine init_like_basis_rsp(X, mold)
+        implicit none(type, external)
+        class(abstract_vector_rsp), intent(inout) :: X
+        class(abstract_vector_rsp), intent(in)    :: mold
+        call X%init_like(mold)
+    end subroutine init_like_basis_rsp
+
+    impure elemental subroutine free_basis_rsp(X)
+        implicit none(type, external)
+        class(abstract_vector_rsp), intent(inout) :: X
+        call X%free()
+    end subroutine free_basis_rsp
+    
+    subroutine prepare_workspace_rsp(work, nwork, mold, module, procedure)
+        implicit none(type, external)
+        class(abstract_vector_rsp), intent(inout) :: work(:)
+        !! Caller-provided workspace.
+        integer, intent(in) :: nwork
+        !! Number of vectors required by the calling routine.
+        class(abstract_vector_rsp), intent(in) :: mold
+        !! Vector whose shape the workspace must match.
+        character(len=*), intent(in) :: module
+        !! Module of the calling routine (for error reporting).
+        character(len=*), intent(in) :: procedure
+        !! Calling routine (for error reporting).
+        character(len=256) :: msg
+        if (size(work) < nwork) then
+            write(msg, '(A,I0,A,I0,A)') 'Workspace too small: size(work) = ', size(work), &
+                                      & ', at least ', nwork, ' vectors are required.'
+            call stop_error(msg, module, procedure)
+        endif
+        if (nwork > 0) call init_like_basis(work(:nwork), mold)
+    end subroutine prepare_workspace_rsp
 
     impure elemental subroutine rand_basis_rsp(X, ifnorm)
         implicit none(type, external)
@@ -1485,6 +2463,10 @@ contains
 
         !> Deals with optional argument.
         ntrials_ = optval(ntrials, 100)
+        if (ntrials_ <= 0) then
+            write(msg, '(A,I0,A)') "Number of trials must be positive: ntrials = ", ntrials_, "."
+            call stop_error(msg, this_module, "verify_vector_axioms_rsp")
+        end if
         tol = optval(tolerance, 10.0_sp**(-(precision(1.0_sp)-1)))
         verb = optval(verbose, .false.)
 
@@ -1808,32 +2790,33 @@ contains
     end function verify_vector_axioms_rsp
 
     subroutine linear_combination_vector_rdp(y, X, v)
-        !! Given `X` and `v`, this function return \( \mathbf{y} = \mathbf{Xv} \) where
+        !! Given `X` and `v`, this function computes in-place \( \mathbf{y} = \mathbf{Xv} \) where
         !! `y` is an `abstract_vector`, `X` an array of `abstract_vector` and `v` a
         !! Fortran array containing the coefficients of the linear combination.
+        !! `y` is provided (allocated) by the caller and must not alias any element of `X`.
         implicit none(type, external)
-        class(abstract_vector_rdp), allocatable, intent(out) :: y
-        !! Ouput vector.
+        class(abstract_vector_rdp), intent(inout) :: y
+        !! Ouput vector. Shaped like `X(1)` (no-op if conformant); its content is overwritten.
         class(abstract_vector_rdp), intent(in) :: X(:)
         !! Krylov basis.
         real(dp), intent(in) :: v(:)
         !! Coordinates of `y` in the Krylov basis `X`.
 
         ! Internal variables
-        integer :: i, iostat
-        character(len=100) :: errmsg
+        integer :: i
 
         ! Check sizes.
         if (size(X) /= size(v)) then
             call stop_error("Krylov basis X and low-dimensional vector v have different sizes.", &
                               & this_module, 'linear_combination_vector_rdp')
         endif
-
-        ! Initialize output vector.
-        if (.not. allocated(y)) then
-            allocate(y, source=X(1), stat=iostat, errmsg=errmsg)
-            call check_allocation(iostat, errmsg, this_module, "linear_combination_vector_rdp")
+        if (size(X) == 0) then
+            call stop_error("Krylov basis X is empty.", &
+                              & this_module, 'linear_combination_vector_rdp')
         endif
+
+        ! Shape output vector.
+        call y%init_like(X(1))
         call y%zero()
         ! Compute linear combination.
         do i = 1, size(X)
@@ -1842,39 +2825,40 @@ contains
     end subroutine linear_combination_vector_rdp
 
     subroutine linear_combination_matrix_rdp(Y, X, B)
-        !! Given `X` and `B`, this function computes \(\mathbf{Y} = \mathbf{XB} \) where
+        !! Given `X` and `B`, this function computes in-place \(\mathbf{Y} = \mathbf{XB} \) where
         !! `X` and `Y` are arrays of `abstract_vector`, and `B` is a 2D Fortran array.
+        !! `Y` is provided (allocated) by the caller with `size(Y) == size(B, 2)` and must not
+        !! alias any element of `X`.
         implicit none(type, external)
-        class(abstract_vector_rdp), allocatable, intent(out) :: Y(:)
-        !! Output matrix.
+        class(abstract_vector_rdp), intent(inout) :: Y(:)
+        !! Output matrix. Shaped like `X(1)` (no-op if conformant); its content is overwritten.
         class(abstract_vector_rdp), intent(in) :: X(:)
         !! Krylov basis.
         real(dp), intent(in) :: B(:, :)
         !! Coefficients of the linear combinations.
 
         ! Internal variables.
-        integer :: i, j, iostat
-        character(len=100) :: errmsg
+        integer :: i, j
 
         ! Check sizes.
         if (size(X) /= size(B, 1)) then
             call stop_error("Krylov basis X and combination matrix B have incompatible sizes.", &
                             this_module, 'linear_combination_matrix_rdp')
         endif
-
-        ! Initialize output basis.
-        if (.not. allocated(Y)) then
-            allocate(Y(size(B, 2)), source=X(1), stat=iostat, errmsg=errmsg)
-            call check_allocation(iostat, errmsg, this_module, "linear_combination_matrix_rdp")
-        else
-            if (size(Y) /= size(B, 2)) then
-                call stop_error("Krylov basis Y and combination matrix B have incompatible sizes.", &
-                                this_module, 'linear_combination_matrix_rdp')
-            endif
+        if (size(Y) /= size(B, 2)) then
+            call stop_error("Output basis Y and combination matrix B have incompatible sizes.", &
+                            this_module, 'linear_combination_matrix_rdp')
+        endif
+        if (size(X) == 0) then
+            call stop_error("Krylov basis X is empty.", &
+                            this_module, 'linear_combination_matrix_rdp')
         endif
 
+        ! Shape output basis.
+        call init_like_basis(Y, X(1))
+
+        call zero_basis(Y)
         do j = 1, size(Y)
-            call Y(j)%zero()
             do i = 1, size(X)
                 call Y(j)%axpby(B(i, j), X(i), one_rdp) ! y(j) = B(i,j)*X(i) + y(j)
             enddo
@@ -1956,10 +2940,44 @@ contains
     impure elemental subroutine copy_vector_rdp(out, from)
         implicit none(type, external)
         class(abstract_vector_rdp), intent(in) :: from
-        class(abstract_vector_rdp), intent(out) :: out
-        ! Copy array.
-        call out%axpby(one_rdp, from, zero_rdp)
+        class(abstract_vector_rdp), intent(inout) :: out
+        ! Dispatch to the copy-assignment hook of the concrete type.
+        call out%assign(from)
     end subroutine copy_vector_rdp
+
+    impure elemental subroutine init_like_basis_rdp(X, mold)
+        implicit none(type, external)
+        class(abstract_vector_rdp), intent(inout) :: X
+        class(abstract_vector_rdp), intent(in)    :: mold
+        call X%init_like(mold)
+    end subroutine init_like_basis_rdp
+
+    impure elemental subroutine free_basis_rdp(X)
+        implicit none(type, external)
+        class(abstract_vector_rdp), intent(inout) :: X
+        call X%free()
+    end subroutine free_basis_rdp
+    
+    subroutine prepare_workspace_rdp(work, nwork, mold, module, procedure)
+        implicit none(type, external)
+        class(abstract_vector_rdp), intent(inout) :: work(:)
+        !! Caller-provided workspace.
+        integer, intent(in) :: nwork
+        !! Number of vectors required by the calling routine.
+        class(abstract_vector_rdp), intent(in) :: mold
+        !! Vector whose shape the workspace must match.
+        character(len=*), intent(in) :: module
+        !! Module of the calling routine (for error reporting).
+        character(len=*), intent(in) :: procedure
+        !! Calling routine (for error reporting).
+        character(len=256) :: msg
+        if (size(work) < nwork) then
+            write(msg, '(A,I0,A,I0,A)') 'Workspace too small: size(work) = ', size(work), &
+                                      & ', at least ', nwork, ' vectors are required.'
+            call stop_error(msg, module, procedure)
+        endif
+        if (nwork > 0) call init_like_basis(work(:nwork), mold)
+    end subroutine prepare_workspace_rdp
 
     impure elemental subroutine rand_basis_rdp(X, ifnorm)
         implicit none(type, external)
@@ -1989,6 +3007,10 @@ contains
 
         !> Deals with optional argument.
         ntrials_ = optval(ntrials, 100)
+        if (ntrials_ <= 0) then
+            write(msg, '(A,I0,A)') "Number of trials must be positive: ntrials = ", ntrials_, "."
+            call stop_error(msg, this_module, "verify_vector_axioms_rdp")
+        end if
         tol = optval(tolerance, 10.0_dp**(-(precision(1.0_dp)-1)))
         verb = optval(verbose, .false.)
 
@@ -2312,32 +3334,33 @@ contains
     end function verify_vector_axioms_rdp
 
     subroutine linear_combination_vector_csp(y, X, v)
-        !! Given `X` and `v`, this function return \( \mathbf{y} = \mathbf{Xv} \) where
+        !! Given `X` and `v`, this function computes in-place \( \mathbf{y} = \mathbf{Xv} \) where
         !! `y` is an `abstract_vector`, `X` an array of `abstract_vector` and `v` a
         !! Fortran array containing the coefficients of the linear combination.
+        !! `y` is provided (allocated) by the caller and must not alias any element of `X`.
         implicit none(type, external)
-        class(abstract_vector_csp), allocatable, intent(out) :: y
-        !! Ouput vector.
+        class(abstract_vector_csp), intent(inout) :: y
+        !! Ouput vector. Shaped like `X(1)` (no-op if conformant); its content is overwritten.
         class(abstract_vector_csp), intent(in) :: X(:)
         !! Krylov basis.
         complex(sp), intent(in) :: v(:)
         !! Coordinates of `y` in the Krylov basis `X`.
 
         ! Internal variables
-        integer :: i, iostat
-        character(len=100) :: errmsg
+        integer :: i
 
         ! Check sizes.
         if (size(X) /= size(v)) then
             call stop_error("Krylov basis X and low-dimensional vector v have different sizes.", &
                               & this_module, 'linear_combination_vector_csp')
         endif
-
-        ! Initialize output vector.
-        if (.not. allocated(y)) then
-            allocate(y, source=X(1), stat=iostat, errmsg=errmsg)
-            call check_allocation(iostat, errmsg, this_module, "linear_combination_vector_csp")
+        if (size(X) == 0) then
+            call stop_error("Krylov basis X is empty.", &
+                              & this_module, 'linear_combination_vector_csp')
         endif
+
+        ! Shape output vector.
+        call y%init_like(X(1))
         call y%zero()
         ! Compute linear combination.
         do i = 1, size(X)
@@ -2346,39 +3369,40 @@ contains
     end subroutine linear_combination_vector_csp
 
     subroutine linear_combination_matrix_csp(Y, X, B)
-        !! Given `X` and `B`, this function computes \(\mathbf{Y} = \mathbf{XB} \) where
+        !! Given `X` and `B`, this function computes in-place \(\mathbf{Y} = \mathbf{XB} \) where
         !! `X` and `Y` are arrays of `abstract_vector`, and `B` is a 2D Fortran array.
+        !! `Y` is provided (allocated) by the caller with `size(Y) == size(B, 2)` and must not
+        !! alias any element of `X`.
         implicit none(type, external)
-        class(abstract_vector_csp), allocatable, intent(out) :: Y(:)
-        !! Output matrix.
+        class(abstract_vector_csp), intent(inout) :: Y(:)
+        !! Output matrix. Shaped like `X(1)` (no-op if conformant); its content is overwritten.
         class(abstract_vector_csp), intent(in) :: X(:)
         !! Krylov basis.
         complex(sp), intent(in) :: B(:, :)
         !! Coefficients of the linear combinations.
 
         ! Internal variables.
-        integer :: i, j, iostat
-        character(len=100) :: errmsg
+        integer :: i, j
 
         ! Check sizes.
         if (size(X) /= size(B, 1)) then
             call stop_error("Krylov basis X and combination matrix B have incompatible sizes.", &
                             this_module, 'linear_combination_matrix_csp')
         endif
-
-        ! Initialize output basis.
-        if (.not. allocated(Y)) then
-            allocate(Y(size(B, 2)), source=X(1), stat=iostat, errmsg=errmsg)
-            call check_allocation(iostat, errmsg, this_module, "linear_combination_matrix_csp")
-        else
-            if (size(Y) /= size(B, 2)) then
-                call stop_error("Krylov basis Y and combination matrix B have incompatible sizes.", &
-                                this_module, 'linear_combination_matrix_csp')
-            endif
+        if (size(Y) /= size(B, 2)) then
+            call stop_error("Output basis Y and combination matrix B have incompatible sizes.", &
+                            this_module, 'linear_combination_matrix_csp')
+        endif
+        if (size(X) == 0) then
+            call stop_error("Krylov basis X is empty.", &
+                            this_module, 'linear_combination_matrix_csp')
         endif
 
+        ! Shape output basis.
+        call init_like_basis(Y, X(1))
+
+        call zero_basis(Y)
         do j = 1, size(Y)
-            call Y(j)%zero()
             do i = 1, size(X)
                 call Y(j)%axpby(B(i, j), X(i), one_csp) ! y(j) = B(i,j)*X(i) + y(j)
             enddo
@@ -2460,10 +3484,44 @@ contains
     impure elemental subroutine copy_vector_csp(out, from)
         implicit none(type, external)
         class(abstract_vector_csp), intent(in) :: from
-        class(abstract_vector_csp), intent(out) :: out
-        ! Copy array.
-        call out%axpby(one_csp, from, zero_csp)
+        class(abstract_vector_csp), intent(inout) :: out
+        ! Dispatch to the copy-assignment hook of the concrete type.
+        call out%assign(from)
     end subroutine copy_vector_csp
+
+    impure elemental subroutine init_like_basis_csp(X, mold)
+        implicit none(type, external)
+        class(abstract_vector_csp), intent(inout) :: X
+        class(abstract_vector_csp), intent(in)    :: mold
+        call X%init_like(mold)
+    end subroutine init_like_basis_csp
+
+    impure elemental subroutine free_basis_csp(X)
+        implicit none(type, external)
+        class(abstract_vector_csp), intent(inout) :: X
+        call X%free()
+    end subroutine free_basis_csp
+    
+    subroutine prepare_workspace_csp(work, nwork, mold, module, procedure)
+        implicit none(type, external)
+        class(abstract_vector_csp), intent(inout) :: work(:)
+        !! Caller-provided workspace.
+        integer, intent(in) :: nwork
+        !! Number of vectors required by the calling routine.
+        class(abstract_vector_csp), intent(in) :: mold
+        !! Vector whose shape the workspace must match.
+        character(len=*), intent(in) :: module
+        !! Module of the calling routine (for error reporting).
+        character(len=*), intent(in) :: procedure
+        !! Calling routine (for error reporting).
+        character(len=256) :: msg
+        if (size(work) < nwork) then
+            write(msg, '(A,I0,A,I0,A)') 'Workspace too small: size(work) = ', size(work), &
+                                      & ', at least ', nwork, ' vectors are required.'
+            call stop_error(msg, module, procedure)
+        endif
+        if (nwork > 0) call init_like_basis(work(:nwork), mold)
+    end subroutine prepare_workspace_csp
 
     impure elemental subroutine rand_basis_csp(X, ifnorm)
         implicit none(type, external)
@@ -2493,6 +3551,10 @@ contains
 
         !> Deals with optional argument.
         ntrials_ = optval(ntrials, 100)
+        if (ntrials_ <= 0) then
+            write(msg, '(A,I0,A)') "Number of trials must be positive: ntrials = ", ntrials_, "."
+            call stop_error(msg, this_module, "verify_vector_axioms_csp")
+        end if
         tol = optval(tolerance, 10.0_sp**(-(precision(1.0_sp)-1)))
         verb = optval(verbose, .false.)
 
@@ -2824,32 +3886,33 @@ contains
     end function verify_vector_axioms_csp
 
     subroutine linear_combination_vector_cdp(y, X, v)
-        !! Given `X` and `v`, this function return \( \mathbf{y} = \mathbf{Xv} \) where
+        !! Given `X` and `v`, this function computes in-place \( \mathbf{y} = \mathbf{Xv} \) where
         !! `y` is an `abstract_vector`, `X` an array of `abstract_vector` and `v` a
         !! Fortran array containing the coefficients of the linear combination.
+        !! `y` is provided (allocated) by the caller and must not alias any element of `X`.
         implicit none(type, external)
-        class(abstract_vector_cdp), allocatable, intent(out) :: y
-        !! Ouput vector.
+        class(abstract_vector_cdp), intent(inout) :: y
+        !! Ouput vector. Shaped like `X(1)` (no-op if conformant); its content is overwritten.
         class(abstract_vector_cdp), intent(in) :: X(:)
         !! Krylov basis.
         complex(dp), intent(in) :: v(:)
         !! Coordinates of `y` in the Krylov basis `X`.
 
         ! Internal variables
-        integer :: i, iostat
-        character(len=100) :: errmsg
+        integer :: i
 
         ! Check sizes.
         if (size(X) /= size(v)) then
             call stop_error("Krylov basis X and low-dimensional vector v have different sizes.", &
                               & this_module, 'linear_combination_vector_cdp')
         endif
-
-        ! Initialize output vector.
-        if (.not. allocated(y)) then
-            allocate(y, source=X(1), stat=iostat, errmsg=errmsg)
-            call check_allocation(iostat, errmsg, this_module, "linear_combination_vector_cdp")
+        if (size(X) == 0) then
+            call stop_error("Krylov basis X is empty.", &
+                              & this_module, 'linear_combination_vector_cdp')
         endif
+
+        ! Shape output vector.
+        call y%init_like(X(1))
         call y%zero()
         ! Compute linear combination.
         do i = 1, size(X)
@@ -2858,39 +3921,40 @@ contains
     end subroutine linear_combination_vector_cdp
 
     subroutine linear_combination_matrix_cdp(Y, X, B)
-        !! Given `X` and `B`, this function computes \(\mathbf{Y} = \mathbf{XB} \) where
+        !! Given `X` and `B`, this function computes in-place \(\mathbf{Y} = \mathbf{XB} \) where
         !! `X` and `Y` are arrays of `abstract_vector`, and `B` is a 2D Fortran array.
+        !! `Y` is provided (allocated) by the caller with `size(Y) == size(B, 2)` and must not
+        !! alias any element of `X`.
         implicit none(type, external)
-        class(abstract_vector_cdp), allocatable, intent(out) :: Y(:)
-        !! Output matrix.
+        class(abstract_vector_cdp), intent(inout) :: Y(:)
+        !! Output matrix. Shaped like `X(1)` (no-op if conformant); its content is overwritten.
         class(abstract_vector_cdp), intent(in) :: X(:)
         !! Krylov basis.
         complex(dp), intent(in) :: B(:, :)
         !! Coefficients of the linear combinations.
 
         ! Internal variables.
-        integer :: i, j, iostat
-        character(len=100) :: errmsg
+        integer :: i, j
 
         ! Check sizes.
         if (size(X) /= size(B, 1)) then
             call stop_error("Krylov basis X and combination matrix B have incompatible sizes.", &
                             this_module, 'linear_combination_matrix_cdp')
         endif
-
-        ! Initialize output basis.
-        if (.not. allocated(Y)) then
-            allocate(Y(size(B, 2)), source=X(1), stat=iostat, errmsg=errmsg)
-            call check_allocation(iostat, errmsg, this_module, "linear_combination_matrix_cdp")
-        else
-            if (size(Y) /= size(B, 2)) then
-                call stop_error("Krylov basis Y and combination matrix B have incompatible sizes.", &
-                                this_module, 'linear_combination_matrix_cdp')
-            endif
+        if (size(Y) /= size(B, 2)) then
+            call stop_error("Output basis Y and combination matrix B have incompatible sizes.", &
+                            this_module, 'linear_combination_matrix_cdp')
+        endif
+        if (size(X) == 0) then
+            call stop_error("Krylov basis X is empty.", &
+                            this_module, 'linear_combination_matrix_cdp')
         endif
 
+        ! Shape output basis.
+        call init_like_basis(Y, X(1))
+
+        call zero_basis(Y)
         do j = 1, size(Y)
-            call Y(j)%zero()
             do i = 1, size(X)
                 call Y(j)%axpby(B(i, j), X(i), one_cdp) ! y(j) = B(i,j)*X(i) + y(j)
             enddo
@@ -2972,10 +4036,44 @@ contains
     impure elemental subroutine copy_vector_cdp(out, from)
         implicit none(type, external)
         class(abstract_vector_cdp), intent(in) :: from
-        class(abstract_vector_cdp), intent(out) :: out
-        ! Copy array.
-        call out%axpby(one_cdp, from, zero_cdp)
+        class(abstract_vector_cdp), intent(inout) :: out
+        ! Dispatch to the copy-assignment hook of the concrete type.
+        call out%assign(from)
     end subroutine copy_vector_cdp
+
+    impure elemental subroutine init_like_basis_cdp(X, mold)
+        implicit none(type, external)
+        class(abstract_vector_cdp), intent(inout) :: X
+        class(abstract_vector_cdp), intent(in)    :: mold
+        call X%init_like(mold)
+    end subroutine init_like_basis_cdp
+
+    impure elemental subroutine free_basis_cdp(X)
+        implicit none(type, external)
+        class(abstract_vector_cdp), intent(inout) :: X
+        call X%free()
+    end subroutine free_basis_cdp
+    
+    subroutine prepare_workspace_cdp(work, nwork, mold, module, procedure)
+        implicit none(type, external)
+        class(abstract_vector_cdp), intent(inout) :: work(:)
+        !! Caller-provided workspace.
+        integer, intent(in) :: nwork
+        !! Number of vectors required by the calling routine.
+        class(abstract_vector_cdp), intent(in) :: mold
+        !! Vector whose shape the workspace must match.
+        character(len=*), intent(in) :: module
+        !! Module of the calling routine (for error reporting).
+        character(len=*), intent(in) :: procedure
+        !! Calling routine (for error reporting).
+        character(len=256) :: msg
+        if (size(work) < nwork) then
+            write(msg, '(A,I0,A,I0,A)') 'Workspace too small: size(work) = ', size(work), &
+                                      & ', at least ', nwork, ' vectors are required.'
+            call stop_error(msg, module, procedure)
+        endif
+        if (nwork > 0) call init_like_basis(work(:nwork), mold)
+    end subroutine prepare_workspace_cdp
 
     impure elemental subroutine rand_basis_cdp(X, ifnorm)
         implicit none(type, external)
@@ -3005,6 +4103,10 @@ contains
 
         !> Deals with optional argument.
         ntrials_ = optval(ntrials, 100)
+        if (ntrials_ <= 0) then
+            write(msg, '(A,I0,A)') "Number of trials must be positive: ntrials = ", ntrials_, "."
+            call stop_error(msg, this_module, "verify_vector_axioms_cdp")
+        end if
         tol = optval(tolerance, 10.0_dp**(-(precision(1.0_dp)-1)))
         verb = optval(verbose, .false.)
 

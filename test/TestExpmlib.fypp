@@ -61,6 +61,8 @@ contains
     subroutine test_kexptA_invalid_inputs_${type[0]}$${kind}$(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_kexptA_invalid_inputs_${type[0]}$${kind}$"
         ! Test linear operator.
         type(linop_${type[0]}$${kind}$), allocatable :: A
         ! Test vectors.
@@ -204,8 +206,7 @@ contains
             exit test_loop
         end do test_loop
         write(msg, '(A,I0)') 'last case: ', icase
-        call check_test(error, 'test_kexptA_invalid_inputs_${type[0]}$${kind}$', &
-                              & info='Invalid input parameters', eq='', context=msg)
+        call check_test(error, this_test, info='Invalid input parameters', eq='', context=msg)
 
         return
     end subroutine test_kexptA_invalid_inputs_${type[0]}$${kind}$
@@ -213,6 +214,8 @@ contains
     subroutine test_dense_expm_${type[0]}$${kind}$(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_dense_expm_${type[0]}$${kind}$"
         ! Problem dimension.
         integer, parameter :: n = 5, m = 6
         ! Test matrix.
@@ -243,8 +246,7 @@ contains
         err = maxval(abs(E-Eref))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_dense_expm_${type[0]}$${kind}$', &
-                              & info='Nilpotent matrix', eq='expm(A) = Eref', context=msg)
+        call check_test(error, this_test, info='Nilpotent matrix', eq='expm(A) = Eref', context=msg)
 
         return
     end subroutine test_dense_expm_${type[0]}$${kind}$
@@ -252,6 +254,8 @@ contains
     subroutine test_kexptA_${type[0]}$${kind}$(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_kexptA_${type[0]}$${kind}$"
         ! Test linear operator.
         type(linop_${type[0]}$${kind}$), allocatable :: A
         ! Test vectors.
@@ -276,39 +280,35 @@ contains
 
         ! kexpm with internal workspace.
         call kexpm(c, A, b, tau, rtol_${kind}$, info, kdim=kdim)
-        call check_info(info, 'kexpm', module=this_module_long, procedure='test_kexptA_${type[0]}$${kind}$')
+        call check_info(info, 'kexpm', module=this_module_long, procedure=this_test)
         call c%sub(cref) ; err = c%norm() / cref%norm()
         call get_err_str(msg, "max err: ", err)
         call check(error, info > 0 .and. err < rtol_${kind}$)
-        call check_test(error, 'test_kexptA_${type[0]}$${kind}$', &
-                              & info='kexpm', eq='c = expm(tau A) @ b', context=msg)
+        call check_test(error, this_test, info='kexpm', eq='c = expm(tau A) @ b', context=msg)
 
         ! krylov_exptA (adaptive sub-stepping).
         call krylov_exptA(c, A, b, tau, info)
-        call check_info(info, 'kexpm', module=this_module_long, procedure='test_kexptA_${type[0]}$${kind}$')
+        call check_info(info, 'kexpm', module=this_module_long, procedure=this_test)
         call c%sub(cref) ; err = c%norm() / cref%norm()
         call get_err_str(msg, "max err: ", err)
         call check(error, info > 0 .and. err < rtol_${kind}$)
-        call check_test(error, 'test_kexptA_${type[0]}$${kind}$', &
-                              & info='krylov_exptA', eq='c = expm(tau A) @ b', context=msg)
+        call check_test(error, this_test, info='krylov_exptA', eq='c = expm(tau A) @ b', context=msg)
 
         ! kexpm with user-supplied workspace.
         call kexpm(c, A, b, tau, rtol_${kind}$, info, X=X)
-        call check_info(info, 'kexpm', module=this_module_long, procedure='test_kexptA_${type[0]}$${kind}$')
+        call check_info(info, 'kexpm', module=this_module_long, procedure=this_test)
         call c%sub(cref) ; err = c%norm() / cref%norm()
         call get_err_str(msg, "max err: ", err)
         call check(error, info > 0 .and. err < rtol_${kind}$)
-        call check_test(error, 'test_kexptA_${type[0]}$${kind}$', &
-                              & info='kexpm, workspace', eq='c = expm(tau A) @ b', context=msg)
+        call check_test(error, this_test, info='kexpm, workspace', eq='c = expm(tau A) @ b', context=msg)
 
         ! Re-used (non-zeroed) workspace with kdim smaller than the workspace.
         call kexpm(c, A, b, tau, rtol_${kind}$, info, kdim=kdim/2, X=X)
-        call check_info(info, 'kexpm', module=this_module_long, procedure='test_kexptA_${type[0]}$${kind}$')
+        call check_info(info, 'kexpm', module=this_module_long, procedure=this_test)
         call c%sub(cref) ; err = c%norm() / cref%norm()
         call get_err_str(msg, "max err: ", err)
         call check(error, info > 0 .and. info <= kdim/2 + 1 .and. err < rtol_${kind}$)
-        call check_test(error, 'test_kexptA_${type[0]}$${kind}$', &
-                              & info='kexpm, workspace + kdim', eq='c = expm(tau A) @ b', context=msg)
+        call check_test(error, this_test, info='kexpm, workspace + kdim', eq='c = expm(tau A) @ b', context=msg)
 
         return
     end subroutine test_kexptA_${type[0]}$${kind}$
@@ -316,6 +316,8 @@ contains
     subroutine test_kexptA_adjoint_${type[0]}$${kind}$(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_kexptA_adjoint_${type[0]}$${kind}$"
         ! Test linear operator.
         type(linop_${type[0]}$${kind}$), allocatable :: A
         ! Test vectors.
@@ -336,21 +338,19 @@ contains
 
         ! kexpm.
         call kexpm(c, A, b, tau, rtol_${kind}$, info, trans=.true.)
-        call check_info(info, 'kexpm', module=this_module_long, procedure='test_kexptA_adjoint_${type[0]}$${kind}$')
+        call check_info(info, 'kexpm', module=this_module_long, procedure=this_test)
         call c%sub(cref) ; err = c%norm() / cref%norm()
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_kexptA_adjoint_${type[0]}$${kind}$', &
-                              & info='kexpm', eq='c = expm(tau A.H) @ b', context=msg)
+        call check_test(error, this_test, info='kexpm', eq='c = expm(tau A.H) @ b', context=msg)
 
         ! krylov_exptA.
         call krylov_exptA(c, A, b, tau, info, trans=.true.)
-        call check_info(info, 'kexpm', module=this_module_long, procedure='test_kexptA_adjoint_${type[0]}$${kind}$')
+        call check_info(info, 'kexpm', module=this_module_long, procedure=this_test)
         call c%sub(cref) ; err = c%norm() / cref%norm()
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_kexptA_adjoint_${type[0]}$${kind}$', &
-                              & info='krylov_exptA', eq='c = expm(tau A.H) @ b', context=msg)
+        call check_test(error, this_test, info='krylov_exptA', eq='c = expm(tau A.H) @ b', context=msg)
 
         return
     end subroutine test_kexptA_adjoint_${type[0]}$${kind}$
@@ -358,6 +358,8 @@ contains
     subroutine test_kexptA_zero_input_${type[0]}$${kind}$(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_kexptA_zero_input_${type[0]}$${kind}$"
         ! Test linear operator.
         type(linop_${type[0]}$${kind}$), allocatable :: A
         ! Test vectors.
@@ -402,8 +404,7 @@ contains
             exit
         enddo
         call get_err_str(msg, "norm: ", err)
-        call check_test(error, 'test_kexptA_zero_input_${type[0]}$${kind}$', &
-                              & info='Zero input', eq='expm(tau A) @ 0 = 0', context=msg)
+        call check_test(error, this_test, info='Zero input', eq='expm(tau A) @ 0 = 0', context=msg)
 
         return
     end subroutine test_kexptA_zero_input_${type[0]}$${kind}$
@@ -411,6 +412,8 @@ contains
     subroutine test_kexptA_breakdown_${type[0]}$${kind}$(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_kexptA_breakdown_${type[0]}$${kind}$"
         ! Test linear operator.
         type(linop_${type[0]}$${kind}$), allocatable :: A
         ! Test vectors.
@@ -437,25 +440,22 @@ contains
         ! kexpm with tol = 0: convergence is only possible through the Arnoldi breakdown,
         ! which must happen after exactly k_inv steps (the approximation is then exact).
         call kexpm(c, A, b, tau, 0.0_${kind}$, info)
-        call check_info(info, 'kexpm', module=this_module_long, procedure='test_kexptA_breakdown_${type[0]}$${kind}$')
+        call check_info(info, 'kexpm', module=this_module_long, procedure=this_test)
         call check(error, info == k_inv)
-        call check_test(error, 'test_kexptA_breakdown_${type[0]}$${kind}$', &
-                              & info='Subspace Dim', eq='info == k_inv', context='Invariant detection')
+        call check_test(error, this_test, info='Subspace Dim', eq='info == k_inv', context='Invariant detection')
 
         call c%sub(cref) ; err = c%norm() / cref%norm()
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_kexptA_breakdown_${type[0]}$${kind}$', &
-                              & info='Invariant Property', eq='c = expm(tau A) @ b', context=msg)
+        call check_test(error, this_test, info='Invariant Property', eq='c = expm(tau A) @ b', context=msg)
 
         ! krylov_exptA: a single sub-step, never more than k_inv matrix-vector products.
         call krylov_exptA(c, A, b, tau, info)
-        call check_info(info, 'kexpm', module=this_module_long, procedure='test_kexptA_breakdown_${type[0]}$${kind}$')
+        call check_info(info, 'kexpm', module=this_module_long, procedure=this_test)
         call c%sub(cref) ; err = c%norm() / cref%norm()
         call get_err_str(msg, "max err: ", err)
         call check(error, info <= k_inv .and. err < rtol_${kind}$)
-        call check_test(error, 'test_kexptA_breakdown_${type[0]}$${kind}$', &
-                              & info='krylov_exptA', eq='<= k_inv matvecs, c = expm(tau A) @ b', context=msg)
+        call check_test(error, this_test, info='krylov_exptA', eq='<= k_inv matvecs, c = expm(tau A) @ b', context=msg)
 
         return
     end subroutine test_kexptA_breakdown_${type[0]}$${kind}$
@@ -463,6 +463,8 @@ contains
     subroutine test_kexptA_stiff_${type[0]}$${kind}$(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_kexptA_stiff_${type[0]}$${kind}$"
         ! Test linear operator.
         type(linop_${type[0]}$${kind}$), allocatable :: A
         ! Test vectors.
@@ -485,12 +487,11 @@ contains
 
         ! krylov_exptA must converge thanks to the adaptive sub-stepping (> 30 matvecs).
         call krylov_exptA(c, A, b, tau, info)
-        call check_info(info, 'kexpm', module=this_module_long, procedure='test_kexptA_stiff_${type[0]}$${kind}$')
+        call check_info(info, 'kexpm', module=this_module_long, procedure=this_test)
         call c%sub(cref) ; err = c%norm() / cref%norm()
         call get_err_str(msg, "max err: ", err)
         call check(error, info > 30 .and. err < rtol_${kind}$)
-        call check_test(error, 'test_kexptA_stiff_${type[0]}$${kind}$', &
-                              & info='Sub-stepping', eq='c = expm(tau A) @ b', context=msg)
+        call check_test(error, this_test, info='Sub-stepping', eq='c = expm(tau A) @ b', context=msg)
 
         return
     end subroutine test_kexptA_stiff_${type[0]}$${kind}$
@@ -498,6 +499,8 @@ contains
     subroutine test_kexptA_warm_start_${type[0]}$${kind}$(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_kexptA_warm_start_${type[0]}$${kind}$"
         ! Test linear operator.
         type(linop_${type[0]}$${kind}$), allocatable :: A
         ! Test vectors.
@@ -526,22 +529,20 @@ contains
         do icall = 1, ncalls
             call init_rand(b) ; cref%data = matmul(E, b%data) ; tol = atol_${kind}$*b%norm()
             call kexpm_substep(c, A, b, tau, tol, info, meta=meta)
-            call check_info(info, 'kexpm', module=this_module_long, procedure='test_kexptA_warm_start_${type[0]}$${kind}$')
+            call check_info(info, 'kexpm', module=this_module_long, procedure=this_test)
             if (icall == 1) cold = info
             last = info
             call c%sub(cref) ; err = max(err, c%norm() / cref%norm())
         enddo
         write(msg, '(A,E9.2,A,I0,A,I0,A,I0)') 'max err: ', err, ', cold: ', cold, ', last: ', last, ', nsub: ', meta%nsub
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_kexptA_warm_start_${type[0]}$${kind}$', &
-                              & info='Accuracy', eq='c = expm(tau A) @ b', context=msg)
+        call check_test(error, this_test, info='Accuracy', eq='c = expm(tau A) @ b', context=msg)
 
         ! Settings learned, frozen, and not more expensive than the cold call (up to the
         ! call-to-call variation of the adaptive cost with the right-hand side).
         call check(error, meta%learned .and. meta%frozen .and. meta%n_calls == ncalls &
                         & .and. last <= cold + max(2, cold/10))
-        call check_test(error, 'test_kexptA_warm_start_${type[0]}$${kind}$', &
-                              & info='Learned settings', eq='frozen, cost <= cold cost', context=msg)
+        call check_test(error, this_test, info='Learned settings', eq='frozen, cost <= cold cost', context=msg)
 
         ! reset() keeps the learned settings, forget() clears them.
         do
@@ -552,31 +553,28 @@ contains
             call check(error, .not. meta%learned .and. meta%nsub == 0)
             exit
         enddo
-        call check_test(error, 'test_kexptA_warm_start_${type[0]}$${kind}$', &
-                              & info='reset / forget', eq='reset keeps, forget clears', context='')
+        call check_test(error, this_test, info='reset / forget', eq='reset keeps, forget clears', context='')
 
         ! tune = .false. : the sub-step count of the cold call is kept.
         opts = kexpm_${kind}$_opts(tune=.false.)
         call init_rand(b) ; cref%data = matmul(E, b%data) ; tol = atol_${kind}$*b%norm()
         call kexpm_substep(c, A, b, tau, tol, info, options=opts, meta=meta)
-        call check_info(info, 'kexpm', module=this_module_long, procedure='test_kexptA_warm_start_${type[0]}$${kind}$')
+        call check_info(info, 'kexpm', module=this_module_long, procedure=this_test)
         call kexpm_substep(c, A, b, tau, tol, info, options=opts, meta=meta)
-        call check_info(info, 'kexpm', module=this_module_long, procedure='test_kexptA_warm_start_${type[0]}$${kind}$')
+        call check_info(info, 'kexpm', module=this_module_long, procedure=this_test)
         call c%sub(cref) ; err = c%norm() / cref%norm()
         write(msg, '(A,E9.2,A,I0,A,I0)') 'max err: ', err, ', nsub: ', meta%nsub, ', nsub0: ', meta%nsub0
         call check(error, err < rtol_${kind}$ .and. meta%frozen .and. meta%nsub == meta%nsub0)
-        call check_test(error, 'test_kexptA_warm_start_${type[0]}$${kind}$', &
-                              & info='No tuning', eq='nsub == nsub0', context=msg)
+        call check_test(error, this_test, info='No tuning', eq='nsub == nsub0', context=msg)
 
         ! A different horizon invalidates the learned settings.
         cref%data = matmul(expm(0.5_${kind}$*tau*A%data), b%data)
         call kexpm_substep(c, A, b, 0.5_${kind}$*tau, tol, info, meta=meta)
-        call check_info(info, 'kexpm', module=this_module_long, procedure='test_kexptA_warm_start_${type[0]}$${kind}$')
+        call check_info(info, 'kexpm', module=this_module_long, procedure=this_test)
         call c%sub(cref) ; err = c%norm() / cref%norm()
         write(msg, '(A,E9.2,A,E9.2)') 'max err: ', err, ', tau_learned: ', meta%tau_learned
         call check(error, err < rtol_${kind}$ .and. abs(meta%tau_learned - 0.5_${kind}$*tau) <= epsilon(tau))
-        call check_test(error, 'test_kexptA_warm_start_${type[0]}$${kind}$', &
-                              & info='New horizon', eq='settings re-learned', context=msg)
+        call check_test(error, this_test, info='New horizon', eq='settings re-learned', context=msg)
 
         return
     end subroutine test_kexptA_warm_start_${type[0]}$${kind}$
@@ -584,6 +582,8 @@ contains
     subroutine test_kexptA_workspace_${type[0]}$${kind}$(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_kexptA_workspace_${type[0]}$${kind}$"
         ! Test linear operator (dense_linop acting on dense_vector: vectors with allocatable components).
         type(dense_linop_${type[0]}$${kind}$) :: A
         ! Test vectors.
@@ -618,12 +618,11 @@ contains
         ! Vectors with allocatable components, no workspace (the basis is allocated with source=b).
         call init_rand(tmp) ; b = dense_vector(tmp%data)
         call kexpm(c, A, b, tau, rtol_${kind}$, info)
-        call check_info(info, 'kexpm', module=this_module_long, procedure='test_kexptA_workspace_${type[0]}$${kind}$')
+        call check_info(info, 'kexpm', module=this_module_long, procedure=this_test)
         err = norm2(abs(c%data - matmul(E, b%data))) / norm2(abs(matmul(E, b%data)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_kexptA_workspace_${type[0]}$${kind}$', &
-                              & info='Allocatable components', eq='c = expm(tau A) @ b', context=msg)
+        call check_test(error, this_test, info='Allocatable components', eq='c = expm(tau A) @ b', context=msg)
 
         ! Same workspace re-used: vector calls, a block call (larger H with another block size),
         ! a vector call again (stale H entries must not leak in), and a larger kdim (workspace grows).
@@ -631,25 +630,24 @@ contains
         do icall = 1, 3
             call init_rand(tmp) ; b = dense_vector(tmp%data)
             call kexpm(c, A, b, tau, rtol_${kind}$, info, work=work)
-            call check_info(info, 'kexpm', module=this_module_long, procedure='test_kexptA_workspace_${type[0]}$${kind}$')
+            call check_info(info, 'kexpm', module=this_module_long, procedure=this_test)
             err = max(err, norm2(abs(c%data - matmul(E, b%data))) / norm2(abs(matmul(E, b%data))))
         enddo
         call kexpm(Cblk, A, Bblk, tau, rtol_${kind}$, info, kdim=15, work=work)
-        call check_info(info, 'kexpm', module=this_module_long, procedure='test_kexptA_workspace_${type[0]}$${kind}$')
+        call check_info(info, 'kexpm', module=this_module_long, procedure=this_test)
         Cref = matmul(E, Bdata)
         do i = 1, p
             err = max(err, norm2(abs(Cblk(i)%data - Cref(:, i))) / norm2(abs(Cref(:, i))))
         enddo
         call kexpm(c, A, b, tau, rtol_${kind}$, info, work=work)
-        call check_info(info, 'kexpm', module=this_module_long, procedure='test_kexptA_workspace_${type[0]}$${kind}$')
+        call check_info(info, 'kexpm', module=this_module_long, procedure=this_test)
         err = max(err, norm2(abs(c%data - matmul(E, b%data))) / norm2(abs(matmul(E, b%data))))
         call kexpm(c, A, b, tau, rtol_${kind}$, info, kdim=120, work=work)
-        call check_info(info, 'kexpm', module=this_module_long, procedure='test_kexptA_workspace_${type[0]}$${kind}$')
+        call check_info(info, 'kexpm', module=this_module_long, procedure=this_test)
         err = max(err, norm2(abs(c%data - matmul(E, b%data))) / norm2(abs(matmul(E, b%data))))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_kexptA_workspace_${type[0]}$${kind}$', &
-                              & info='kexpm, re-used workspace', eq='c = expm(tau A) @ b', context=msg)
+        call check_test(error, this_test, info='kexpm, re-used workspace', eq='c = expm(tau A) @ b', context=msg)
 
         ! kexpm_substep with metadata and the same workspace, then after free().
         err = 0.0_${kind}$
@@ -657,13 +655,12 @@ contains
             if (icall == 4) call work%free()
             call init_rand(tmp) ; b = dense_vector(tmp%data)
             call kexpm_substep(c, A, b, tau, atol_${kind}$*b%norm(), info, meta=meta, work=work)
-            call check_info(info, 'kexpm', module=this_module_long, procedure='test_kexptA_workspace_${type[0]}$${kind}$')
+            call check_info(info, 'kexpm', module=this_module_long, procedure=this_test)
             err = max(err, norm2(abs(c%data - matmul(E, b%data))) / norm2(abs(matmul(E, b%data))))
         enddo
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_kexptA_workspace_${type[0]}$${kind}$', &
-                              & info='kexpm_substep, workspace', eq='c = expm(tau A) @ b', context=msg)
+        call check_test(error, this_test, info='kexpm_substep, workspace', eq='c = expm(tau A) @ b', context=msg)
 
         return
     end subroutine test_kexptA_workspace_${type[0]}$${kind}$
@@ -671,6 +668,8 @@ contains
     subroutine test_kexptA_substep_basis_${type[0]}$${kind}$(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_kexptA_substep_basis_${type[0]}$${kind}$"
         ! Test linear operator.
         type(linop_${type[0]}$${kind}$), allocatable :: A
         ! Test vectors.
@@ -699,37 +698,34 @@ contains
 
         ! Basis version without metadata nor workspace.
         call kexpm_substep(C, A, B, tau, tol, info)
-        call check_info(info, 'kexpm', module=this_module_long, procedure='test_kexptA_substep_basis_${type[0]}$${kind}$')
+        call check_info(info, 'kexpm', module=this_module_long, procedure=this_test)
         call get_data(Cdata, C)
         err = norm2(abs(Cdata - Cref)) / norm2(abs(Cref))
         call get_err_str(msg, "max err: ", err)
         call check(error, info > 0 .and. err < rtol_${kind}$)
-        call check_test(error, 'test_kexptA_substep_basis_${type[0]}$${kind}$', &
-                              & info='Sub-stepping', eq='C = expm(tau A) @ B', context=msg)
+        call check_test(error, this_test, info='Sub-stepping', eq='C = expm(tau A) @ B', context=msg)
 
         ! Identical to the single-vector version applied column by column (same matvec count).
         err = 0.0_${kind}$ ; nmv = 0
         do i = 1, p
             call kexpm_substep(c1, A, B(i), tau, tol, info1)
-            call check_info(info1, 'kexpm', module=this_module_long, procedure='test_kexptA_substep_basis_${type[0]}$${kind}$')
+            call check_info(info1, 'kexpm', module=this_module_long, procedure=this_test)
             nmv = nmv + info1
             call c1%sub(C(i)) ; err = max(err, c1%norm())
         enddo
         write(msg, '(A,E9.2,A,I0,A,I0)') 'max diff: ', err, ', matvecs basis: ', info, ', columns: ', nmv
         call check(error, err == 0.0_${kind}$ .and. nmv == info)
-        call check_test(error, 'test_kexptA_substep_basis_${type[0]}$${kind}$', &
-                              & info='Column-wise', eq='C(:, j) = kexpm_substep(B(:, j))', context=msg)
+        call check_test(error, this_test, info='Column-wise', eq='C(:, j) = kexpm_substep(B(:, j))', context=msg)
 
         ! Adjoint.
         call kexpm_substep(C, A, B, tau, tol, info, trans=.true.)
-        call check_info(info, 'kexpm', module=this_module_long, procedure='test_kexptA_substep_basis_${type[0]}$${kind}$')
+        call check_info(info, 'kexpm', module=this_module_long, procedure=this_test)
         call get_data(Cdata, C)
         err = norm2(abs(Cdata - matmul(expm(tau*hermitian(A%data)), Bdata))) &
             & / norm2(abs(matmul(expm(tau*hermitian(A%data)), Bdata)))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_kexptA_substep_basis_${type[0]}$${kind}$', &
-                              & info='Adjoint', eq='C = expm(tau A.H) @ B', context=msg)
+        call check_test(error, this_test, info='Adjoint', eq='C = expm(tau A.H) @ B', context=msg)
 
         ! Repeated calls with shared metadata and workspace: accurate, settings learned once for
         ! all the columns, every column counted as one call.
@@ -737,14 +733,13 @@ contains
         do icall = 1, ncalls
             call init_rand(B) ; call get_data(Bdata, B) ; Cref = matmul(expm(tau*A%data), Bdata)
             call kexpm_substep(C, A, B, tau, atol_${kind}$*B(1)%norm(), info, meta=meta, work=work)
-            call check_info(info, 'kexpm', module=this_module_long, procedure='test_kexptA_substep_basis_${type[0]}$${kind}$')
+            call check_info(info, 'kexpm', module=this_module_long, procedure=this_test)
             call get_data(Cdata, C)
             err = max(err, norm2(abs(Cdata - Cref)) / norm2(abs(Cref)))
         enddo
         write(msg, '(A,E9.2,A,I0,A,L1)') 'max err: ', err, ', calls: ', meta%n_calls, ', learned: ', meta%learned
         call check(error, err < rtol_${kind}$ .and. meta%learned .and. meta%n_calls == ncalls*p)
-        call check_test(error, 'test_kexptA_substep_basis_${type[0]}$${kind}$', &
-                              & info='Warm start, workspace', eq='C = expm(tau A) @ B', context=msg)
+        call check_test(error, this_test, info='Warm start, workspace', eq='C = expm(tau A) @ B', context=msg)
 
         return
     end subroutine test_kexptA_substep_basis_${type[0]}$${kind}$
@@ -752,6 +747,8 @@ contains
     subroutine test_block_kexptA_${type[0]}$${kind}$(error)
         ! Error type to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_block_kexptA_${type[0]}$${kind}$"
         ! Test linear operator.
         type(linop_${type[0]}$${kind}$), allocatable :: A
         ! Test vectors.
@@ -780,34 +777,31 @@ contains
         ! Column-by-column kexpm.
         do i = 1, p
             call kexpm(C(i), A, B(i), tau, rtol_${kind}$, info, kdim=kdim)
-            call check_info(info, 'kexpm', module=this_module_long, procedure='test_block_kexptA_${type[0]}$${kind}$')
+            call check_info(info, 'kexpm', module=this_module_long, procedure=this_test)
         enddo
         call get_data(Cdata, C)
         err = norm2(abs(Cdata - Cref)) / norm2(abs(Cref))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_block_kexptA_${type[0]}$${kind}$', &
-                              & info='Column-wise', eq='C = expm(tau A) @ B', context=msg)
+        call check_test(error, this_test, info='Column-wise', eq='C = expm(tau A) @ B', context=msg)
 
         ! Block kexpm.
         call kexpm(C, A, B, tau, rtol_${kind}$, info, kdim=kdim)
-        call check_info(info, 'kexpm', module=this_module_long, procedure='test_block_kexptA_${type[0]}$${kind}$')
+        call check_info(info, 'kexpm', module=this_module_long, procedure=this_test)
         call get_data(Cdata, C)
         err = norm2(abs(Cdata - Cref)) / norm2(abs(Cref))
         call get_err_str(msg, "max err: ", err)
         call check(error, info > 0 .and. info <= p*(kdim+1) .and. err < rtol_${kind}$)
-        call check_test(error, 'test_block_kexptA_${type[0]}$${kind}$', &
-                              & info='Block', eq='C = expm(tau A) @ B', context=msg)
+        call check_test(error, this_test, info='Block', eq='C = expm(tau A) @ B', context=msg)
 
         ! Block kexpm with user-supplied workspace.
         call kexpm(C, A, B, tau, rtol_${kind}$, info, X=X)
-        call check_info(info, 'kexpm', module=this_module_long, procedure='test_block_kexptA_${type[0]}$${kind}$')
+        call check_info(info, 'kexpm', module=this_module_long, procedure=this_test)
         call get_data(Cdata, C)
         err = norm2(abs(Cdata - Cref)) / norm2(abs(Cref))
         call get_err_str(msg, "max err: ", err)
         call check(error, info > 0 .and. err < rtol_${kind}$)
-        call check_test(error, 'test_block_kexptA_${type[0]}$${kind}$', &
-                              & info='Block, workspace', eq='C = expm(tau A) @ B', context=msg)
+        call check_test(error, this_test, info='Block, workspace', eq='C = expm(tau A) @ B', context=msg)
 
         block
         integer, parameter :: pinv = 2, k_inv = 2*pinv
@@ -828,17 +822,15 @@ contains
 
         ! tol = 0: block Arnoldi must break down after k_inv/pinv block steps (exact approximation).
         call kexpm(C2, A, B2, tau, 0.0_${kind}$, info)
-        call check_info(info, 'kexpm', module=this_module_long, procedure='test_block_kexptA_${type[0]}$${kind}$')
+        call check_info(info, 'kexpm', module=this_module_long, procedure=this_test)
         call check(error, info == k_inv)
-        call check_test(error, 'test_block_kexptA_${type[0]}$${kind}$', &
-                              & info='Subspace Dim', eq='info == k_inv', context='Invariant detection')
+        call check_test(error, this_test, info='Subspace Dim', eq='info == k_inv', context='Invariant detection')
 
         call get_data(C2data, C2)
         err = norm2(abs(C2data - C2ref)) / norm2(abs(C2ref))
         call get_err_str(msg, "max err: ", err)
         call check(error, err < rtol_${kind}$)
-        call check_test(error, 'test_block_kexptA_${type[0]}$${kind}$', &
-                              & info='Invariant Property', eq='C = expm(tau A) @ B', context=msg)
+        call check_test(error, this_test, info='Invariant Property', eq='C = expm(tau A) @ B', context=msg)
         end block
 
         return
@@ -867,6 +859,8 @@ contains
     
        !> Error type to be returned.
        type(error_type), allocatable, intent(out) :: error
+       ! internal
+       character(len=*), parameter :: this_test = "test_dense_sqrtm_pos_def_${type[0]}$${kind}$"
        !> Problem dimension.
        integer, parameter :: n = 5
        !> Test matrix.
@@ -903,7 +897,7 @@ contains
      
        ! compute matrix square root
        call sqrtm(A, sqrtmA, info)
-       call check_info(info, 'sqrtm', module=this_module_long, procedure='test_dense_sqrtm_pos_def_${type[0]}$${kind}$')
+       call check_info(info, 'sqrtm', module=this_module_long, procedure=this_test)
     
        #:if type[0] == "r"
        err = maxval(abs(matmul(sqrtmA, sqrtmA) - A))
@@ -914,7 +908,7 @@ contains
        call get_err_str(msg, "max err: ", err)
        call check(error, err < rtol_${kind}$)
        #:endif
-       call check_test(error, 'test_dense_sqrtm_pos_def_${type[0]}$${kind}$', eq='sqrt(A)**2 = A', context=msg)
+       call check_test(error, this_test, eq='sqrt(A)**2 = A', context=msg)
     
        return
     end subroutine test_dense_sqrtm_pos_def_${type[0]}$${kind}$
@@ -925,6 +919,8 @@ contains
     
        !> Error type to be returned.
        type(error_type), allocatable, intent(out) :: error
+       ! internal
+       character(len=*), parameter :: this_test = "test_dense_sqrtm_pos_semi_def_${type[0]}$${kind}$"
        !> Problem dimension.
        integer, parameter :: n = 25
        !> Test matrix.
@@ -962,7 +958,7 @@ contains
     
        ! compute matrix square root
        call sqrtm(A, sqrtmA, info)
-       call check_info(info, 'sqrtm', module=this_module_long, procedure='test_dense_sqrtm_pos_semi_def_${type[0]}$${kind}$')
+       call check_info(info, 'sqrtm', module=this_module_long, procedure=this_test)
     
        #:if type[0] == "r"
        err = maxval(abs(matmul(sqrtmA, sqrtmA) - A))
@@ -973,7 +969,7 @@ contains
        call get_err_str(msg, "max err: ", err)
        call check(error, err < rtol_${kind}$)
        #:endif
-       call check_test(error, 'test_dense_sqrtm_pos_semi_def_${type[0]}$${kind}$', eq='sqrt(A)**2 = A', context=trim(msg))
+       call check_test(error, this_test, eq='sqrt(A)**2 = A', context=trim(msg))
     
        return
     end subroutine test_dense_sqrtm_pos_semi_def_${type[0]}$${kind}$

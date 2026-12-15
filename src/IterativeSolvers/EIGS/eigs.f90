@@ -55,8 +55,9 @@ contains
 
    module procedure eigs_rsp
       ! Krylov subspace and Krylov subspace dimension.
-      class(abstract_vector_rsp), allocatable :: Xwrk(:)
-      integer :: kdim_, kstart
+      class(abstract_vector_rsp), allocatable, target :: wloc(:)
+      class(abstract_vector_rsp), pointer :: Xwrk(:), Kwrk(:)
+      integer :: kdim_, kstart, nwork
       ! Hessenberg matrix.
       real(sp), allocatable :: H(:, :)
       ! Working arrays for the eigenvectors and eigenvalues.
@@ -84,9 +85,18 @@ contains
       allocate(eigvals(nev), source=zero_csp, stat=iostat, errmsg=msg)
       call check_allocation(iostat, msg, this_module, this_procedure)
 
-      ! Allocate working variables.
-      allocate(Xwrk(kdim_+1), source=X(1), stat=iostat, errmsg=msg)
-      call check_allocation(iostat, msg, this_module, this_procedure)
+      ! Workspace: Krylov basis (kdim+1) + Krylov-Schur restart (kdim).
+      ! User-provided, or allocated here and released at exit.
+      nwork = eigs_work_size(nev, kdim_)
+      if (present(work)) then
+         call prepare_workspace(work, nwork, X(1), this_module, this_procedure)
+         Xwrk => work(1:kdim_+1) ; Kwrk => work(kdim_+2:nwork)
+      else
+         allocate(wloc(nwork), mold=X(1), stat=iostat, errmsg=msg)
+         call check_allocation(iostat, msg, this_module, this_procedure)
+         call init_like_basis(wloc, X(1))
+         Xwrk => wloc(1:kdim_+1) ; Kwrk => wloc(kdim_+2:nwork)
+      endif
       call zero_basis(Xwrk)
 
       if (present(x0)) then
@@ -134,9 +144,14 @@ contains
                   residuals_wrk(i) = eigenvalue_residual_rsp(beta, alpha)
                enddo
 
-               ! Check convergence.
+               ! Check convergence of the nev leading Ritz values only, sorted as in the post-process.
                niter = niter + 1
-               conv = count(residuals_wrk(:k) < tol)
+               block
+               integer :: indices(kdim_)
+               real(sp) :: abs_eigvals(kdim_)
+               abs_eigvals = abs(eigvals_wrk) ; call sort_index(abs_eigvals, indices, reverse=.true.)
+               conv = count(residuals_wrk(indices(:min(k, nev))) < tol)
+               end block
                write(msg,'(I0,A,I0,A,I0,A)') conv, '/', nev, ' eigenvalues converged after ', niter, &
                            & ' steps of the Arnoldi process.'
                call log_information(msg, this_module, this_procedure)
@@ -150,7 +165,7 @@ contains
          if (conv >= nev) exit krylovschur
          ! Krylov-Schur restarting procedure.
          krst  = krst + 1
-         call krylov_schur(kstart, Xwrk, H, median_selector) ; kstart = kstart + 1
+         call krylov_schur(kstart, Xwrk, H, median_selector, work=Kwrk) ; kstart = kstart + 1
 
       end do krylovschur
 
@@ -185,6 +200,13 @@ contains
       enddo
 
       info = niter
+
+      ! Cleanup.
+      nullify(Xwrk, Kwrk)
+      if (.not. present(work)) then
+         call free_basis(wloc) ; deallocate(wloc)
+      endif
+      
       if (time_lightkrylov()) call timer%stop(this_procedure)
    contains
       function median_selector(lambda) result(selected)
@@ -197,8 +219,9 @@ contains
 
    module procedure eigs_rdp
       ! Krylov subspace and Krylov subspace dimension.
-      class(abstract_vector_rdp), allocatable :: Xwrk(:)
-      integer :: kdim_, kstart
+      class(abstract_vector_rdp), allocatable, target :: wloc(:)
+      class(abstract_vector_rdp), pointer :: Xwrk(:), Kwrk(:)
+      integer :: kdim_, kstart, nwork
       ! Hessenberg matrix.
       real(dp), allocatable :: H(:, :)
       ! Working arrays for the eigenvectors and eigenvalues.
@@ -226,9 +249,18 @@ contains
       allocate(eigvals(nev), source=zero_cdp, stat=iostat, errmsg=msg)
       call check_allocation(iostat, msg, this_module, this_procedure)
 
-      ! Allocate working variables.
-      allocate(Xwrk(kdim_+1), source=X(1), stat=iostat, errmsg=msg)
-      call check_allocation(iostat, msg, this_module, this_procedure)
+      ! Workspace: Krylov basis (kdim+1) + Krylov-Schur restart (kdim).
+      ! User-provided, or allocated here and released at exit.
+      nwork = eigs_work_size(nev, kdim_)
+      if (present(work)) then
+         call prepare_workspace(work, nwork, X(1), this_module, this_procedure)
+         Xwrk => work(1:kdim_+1) ; Kwrk => work(kdim_+2:nwork)
+      else
+         allocate(wloc(nwork), mold=X(1), stat=iostat, errmsg=msg)
+         call check_allocation(iostat, msg, this_module, this_procedure)
+         call init_like_basis(wloc, X(1))
+         Xwrk => wloc(1:kdim_+1) ; Kwrk => wloc(kdim_+2:nwork)
+      endif
       call zero_basis(Xwrk)
 
       if (present(x0)) then
@@ -276,9 +308,14 @@ contains
                   residuals_wrk(i) = eigenvalue_residual_rdp(beta, alpha)
                enddo
 
-               ! Check convergence.
+               ! Check convergence of the nev leading Ritz values only, sorted as in the post-process.
                niter = niter + 1
-               conv = count(residuals_wrk(:k) < tol)
+               block
+               integer :: indices(kdim_)
+               real(dp) :: abs_eigvals(kdim_)
+               abs_eigvals = abs(eigvals_wrk) ; call sort_index(abs_eigvals, indices, reverse=.true.)
+               conv = count(residuals_wrk(indices(:min(k, nev))) < tol)
+               end block
                write(msg,'(I0,A,I0,A,I0,A)') conv, '/', nev, ' eigenvalues converged after ', niter, &
                            & ' steps of the Arnoldi process.'
                call log_information(msg, this_module, this_procedure)
@@ -292,7 +329,7 @@ contains
          if (conv >= nev) exit krylovschur
          ! Krylov-Schur restarting procedure.
          krst  = krst + 1
-         call krylov_schur(kstart, Xwrk, H, median_selector) ; kstart = kstart + 1
+         call krylov_schur(kstart, Xwrk, H, median_selector, work=Kwrk) ; kstart = kstart + 1
 
       end do krylovschur
 
@@ -327,6 +364,13 @@ contains
       enddo
 
       info = niter
+
+      ! Cleanup.
+      nullify(Xwrk, Kwrk)
+      if (.not. present(work)) then
+         call free_basis(wloc) ; deallocate(wloc)
+      endif
+      
       if (time_lightkrylov()) call timer%stop(this_procedure)
    contains
       function median_selector(lambda) result(selected)
@@ -339,8 +383,9 @@ contains
 
    module procedure eigs_csp
       ! Krylov subspace and Krylov subspace dimension.
-      class(abstract_vector_csp), allocatable :: Xwrk(:)
-      integer :: kdim_, kstart
+      class(abstract_vector_csp), allocatable, target :: wloc(:)
+      class(abstract_vector_csp), pointer :: Xwrk(:), Kwrk(:)
+      integer :: kdim_, kstart, nwork
       ! Hessenberg matrix.
       complex(sp), allocatable :: H(:, :)
       ! Working arrays for the eigenvectors and eigenvalues.
@@ -367,9 +412,18 @@ contains
       allocate(eigvals(nev), source=zero_csp, stat=iostat, errmsg=msg)
       call check_allocation(iostat, msg, this_module, this_procedure)
 
-      ! Allocate working variables.
-      allocate(Xwrk(kdim_+1), source=X(1), stat=iostat, errmsg=msg)
-      call check_allocation(iostat, msg, this_module, this_procedure)
+      ! Workspace: Krylov basis (kdim+1) + Krylov-Schur restart (kdim).
+      ! User-provided, or allocated here and released at exit.
+      nwork = eigs_work_size(nev, kdim_)
+      if (present(work)) then
+         call prepare_workspace(work, nwork, X(1), this_module, this_procedure)
+         Xwrk => work(1:kdim_+1) ; Kwrk => work(kdim_+2:nwork)
+      else
+         allocate(wloc(nwork), mold=X(1), stat=iostat, errmsg=msg)
+         call check_allocation(iostat, msg, this_module, this_procedure)
+         call init_like_basis(wloc, X(1))
+         Xwrk => wloc(1:kdim_+1) ; Kwrk => wloc(kdim_+2:nwork)
+      endif
       call zero_basis(Xwrk)
 
       if (present(x0)) then
@@ -408,9 +462,14 @@ contains
                beta = H(k+1, k)
                residuals_wrk(:k) = eigenvalue_residual_csp(beta, eigvecs_wrk(k,:k))
 
-               ! Check convergence.
+               ! Check convergence of the nev leading Ritz values only, sorted as in the post-process.
                niter = niter + 1
-               conv = count(residuals_wrk(:k) < tol)
+               block
+               integer :: indices(kdim_)
+               real(sp) :: abs_eigvals(kdim_)
+               abs_eigvals = abs(eigvals_wrk) ; call sort_index(abs_eigvals, indices, reverse=.true.)
+               conv = count(residuals_wrk(indices(:min(k, nev))) < tol)
+               end block
                write(msg,'(I0,A,I0,A,I0,A)') conv, '/', nev, ' eigenvalues converged after ', niter, &
                            & ' steps of the Arnoldi process.'
                call log_information(msg, this_module, this_procedure)
@@ -424,7 +483,7 @@ contains
          if (conv >= nev) exit krylovschur
          ! Krylov-Schur restarting procedure.
          krst  = krst + 1
-         call krylov_schur(kstart, Xwrk, H, median_selector) ; kstart = kstart + 1
+         call krylov_schur(kstart, Xwrk, H, median_selector, work=Kwrk) ; kstart = kstart + 1
 
       end do krylovschur
 
@@ -459,6 +518,13 @@ contains
       enddo
 
       info = niter
+
+      ! Cleanup.
+      nullify(Xwrk, Kwrk)
+      if (.not. present(work)) then
+         call free_basis(wloc) ; deallocate(wloc)
+      endif
+      
       if (time_lightkrylov()) call timer%stop(this_procedure)
    contains
       function median_selector(lambda) result(selected)
@@ -471,8 +537,9 @@ contains
 
    module procedure eigs_cdp
       ! Krylov subspace and Krylov subspace dimension.
-      class(abstract_vector_cdp), allocatable :: Xwrk(:)
-      integer :: kdim_, kstart
+      class(abstract_vector_cdp), allocatable, target :: wloc(:)
+      class(abstract_vector_cdp), pointer :: Xwrk(:), Kwrk(:)
+      integer :: kdim_, kstart, nwork
       ! Hessenberg matrix.
       complex(dp), allocatable :: H(:, :)
       ! Working arrays for the eigenvectors and eigenvalues.
@@ -499,9 +566,18 @@ contains
       allocate(eigvals(nev), source=zero_cdp, stat=iostat, errmsg=msg)
       call check_allocation(iostat, msg, this_module, this_procedure)
 
-      ! Allocate working variables.
-      allocate(Xwrk(kdim_+1), source=X(1), stat=iostat, errmsg=msg)
-      call check_allocation(iostat, msg, this_module, this_procedure)
+      ! Workspace: Krylov basis (kdim+1) + Krylov-Schur restart (kdim).
+      ! User-provided, or allocated here and released at exit.
+      nwork = eigs_work_size(nev, kdim_)
+      if (present(work)) then
+         call prepare_workspace(work, nwork, X(1), this_module, this_procedure)
+         Xwrk => work(1:kdim_+1) ; Kwrk => work(kdim_+2:nwork)
+      else
+         allocate(wloc(nwork), mold=X(1), stat=iostat, errmsg=msg)
+         call check_allocation(iostat, msg, this_module, this_procedure)
+         call init_like_basis(wloc, X(1))
+         Xwrk => wloc(1:kdim_+1) ; Kwrk => wloc(kdim_+2:nwork)
+      endif
       call zero_basis(Xwrk)
 
       if (present(x0)) then
@@ -540,9 +616,14 @@ contains
                beta = H(k+1, k)
                residuals_wrk(:k) = eigenvalue_residual_cdp(beta, eigvecs_wrk(k,:k))
 
-               ! Check convergence.
+               ! Check convergence of the nev leading Ritz values only, sorted as in the post-process.
                niter = niter + 1
-               conv = count(residuals_wrk(:k) < tol)
+               block
+               integer :: indices(kdim_)
+               real(dp) :: abs_eigvals(kdim_)
+               abs_eigvals = abs(eigvals_wrk) ; call sort_index(abs_eigvals, indices, reverse=.true.)
+               conv = count(residuals_wrk(indices(:min(k, nev))) < tol)
+               end block
                write(msg,'(I0,A,I0,A,I0,A)') conv, '/', nev, ' eigenvalues converged after ', niter, &
                            & ' steps of the Arnoldi process.'
                call log_information(msg, this_module, this_procedure)
@@ -556,7 +637,7 @@ contains
          if (conv >= nev) exit krylovschur
          ! Krylov-Schur restarting procedure.
          krst  = krst + 1
-         call krylov_schur(kstart, Xwrk, H, median_selector) ; kstart = kstart + 1
+         call krylov_schur(kstart, Xwrk, H, median_selector, work=Kwrk) ; kstart = kstart + 1
 
       end do krylovschur
 
@@ -591,6 +672,13 @@ contains
       enddo
 
       info = niter
+
+      ! Cleanup.
+      nullify(Xwrk, Kwrk)
+      if (.not. present(work)) then
+         call free_basis(wloc) ; deallocate(wloc)
+      endif
+      
       if (time_lightkrylov()) call timer%stop(this_procedure)
    contains
       function median_selector(lambda) result(selected)

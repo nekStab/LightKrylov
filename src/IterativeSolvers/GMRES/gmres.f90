@@ -110,8 +110,10 @@ contains
         type(gmres_sp_opts)     :: opts
         type(gmres_sp_metadata) :: gmres_meta
 
-        ! Krylov subspace
-        class(abstract_vector_rsp), allocatable :: V(:)
+        ! Workspace: work vector and Krylov subspace (pointers into `work` or into `wloc`).
+        class(abstract_vector_rsp), allocatable, target :: wloc(:)
+        class(abstract_vector_rsp), pointer :: wrk, V(:)
+        integer :: nwork
         ! Hessenberg matrix.
         real(sp), allocatable :: H(:, :)
         ! Least-squares variables.
@@ -124,7 +126,6 @@ contains
         ! Miscellaneous.
         character(len=*), parameter :: this_procedure = 'gmres_rsp'
         integer :: k, iostat
-        class(abstract_vector_rsp), allocatable :: dx, wrk
         character(len=256) :: msg
 
         if (time_lightkrylov()) call timer%start(this_procedure)
@@ -146,12 +147,18 @@ contains
         tol   = atol_ + rtol_ * b%norm()
         trans = optval(transpose, .false.)
 
-        ! Initialize working variables.
-        allocate(wrk, source=b, stat=iostat, errmsg=msg)
-        call check_allocation(iostat, msg, this_module, this_procedure)
+        ! Workspace: user-provided, or allocated here and released at exit.
+        nwork = gmres_work_size(kdim)
+        if (present(work)) then
+            call prepare_workspace(work, nwork, b, this_module, this_procedure)
+            wrk => work(1) ; V => work(2:nwork)
+        else
+            allocate(wloc(nwork), mold=b, stat=iostat, errmsg=msg)
+            call check_allocation(iostat, msg, this_module, this_procedure)
+            call init_like_basis(wloc, b)
+            wrk => wloc(1) ; V => wloc(2:nwork)
+        endif
         call wrk%zero()
-        allocate(V(kdim+1), source=b, stat=iostat, errmsg=msg)
-        call check_allocation(iostat, msg, this_module, this_procedure)
         call zero_basis(V)
         allocate(H(kdim+1, kdim), source=zero_rsp, stat=iostat, errmsg=msg)
         call check_allocation(iostat, msg, this_module, this_procedure)
@@ -192,7 +199,7 @@ contains
 
             gmres_iter: do k = 1, kdim
                 !> Preconditioner.
-                wrk = V(k) ; if (ifprecond) call preconditioner%apply(wrk, k, beta, tol)
+                call copy(wrk, V(k)) ; if (ifprecond) call preconditioner%apply(wrk, k, beta, tol)
 
                 !-----------------------------------------
                 !-----     Arnoldi factorization     -----
@@ -238,20 +245,22 @@ contains
             ! Update solution.
             k = min(k, kdim)
             y(1:k, 1:1) => e(:k) ; call trtrs("u", "n", "n", k, 1, H(:k, :k), k, y, k, info)
-            call linear_combination(dx, V(:k), e(:k))
-            if (ifprecond) call preconditioner%apply(dx) ; call x%add(dx)
+            ! dx = V e, computed in the (idle) work vector to avoid an allocation per restart.
+            call linear_combination(wrk, V(:k), e(:k))
+            if (ifprecond) call preconditioner%apply(wrk)
+            call x%add(wrk)
 
             ! Recompute residual for sanity check.
             if (trans) then
-                call A%apply_rmatvec(x, v(1))
+                call A%apply_rmatvec(x, V(1))
             else
-                call A%apply_matvec(x, v(1))
+                call A%apply_matvec(x, V(1))
             endif
-            call v(1)%sub(b) ; call v(1)%chsgn()
+            call V(1)%sub(b) ; call V(1)%chsgn()
 
             ! Initialize new starting Krylov vector if needed.
-            beta = v(1)%norm()
-            if (abs(beta) > 0.0_sp) call v(1)%scal(one_rsp / beta)
+            beta = V(1)%norm()
+            if (abs(beta) > 0.0_sp) call V(1)%scal(one_rsp / beta)
 
             ! Save metadata.
             gmres_meta%n_iter  = gmres_meta%n_iter + 1
@@ -290,6 +299,10 @@ contains
             end select
         end if
 
+        ! Cleanup (a caller-provided workspace is never freed here).
+        if (.not. present(work)) call free_basis(wloc)
+        nullify(wrk, V)
+
         call A%reset_counter(trans, 'gmres%post')
         if (time_lightkrylov()) call timer%stop(this_procedure)
     end procedure gmres_rsp
@@ -302,8 +315,10 @@ contains
         type(gmres_dp_opts)     :: opts
         type(gmres_dp_metadata) :: gmres_meta
 
-        ! Krylov subspace
-        class(abstract_vector_rdp), allocatable :: V(:)
+        ! Workspace: work vector and Krylov subspace (pointers into `work` or into `wloc`).
+        class(abstract_vector_rdp), allocatable, target :: wloc(:)
+        class(abstract_vector_rdp), pointer :: wrk, V(:)
+        integer :: nwork
         ! Hessenberg matrix.
         real(dp), allocatable :: H(:, :)
         ! Least-squares variables.
@@ -316,7 +331,6 @@ contains
         ! Miscellaneous.
         character(len=*), parameter :: this_procedure = 'gmres_rdp'
         integer :: k, iostat
-        class(abstract_vector_rdp), allocatable :: dx, wrk
         character(len=256) :: msg
 
         if (time_lightkrylov()) call timer%start(this_procedure)
@@ -338,12 +352,18 @@ contains
         tol   = atol_ + rtol_ * b%norm()
         trans = optval(transpose, .false.)
 
-        ! Initialize working variables.
-        allocate(wrk, source=b, stat=iostat, errmsg=msg)
-        call check_allocation(iostat, msg, this_module, this_procedure)
+        ! Workspace: user-provided, or allocated here and released at exit.
+        nwork = gmres_work_size(kdim)
+        if (present(work)) then
+            call prepare_workspace(work, nwork, b, this_module, this_procedure)
+            wrk => work(1) ; V => work(2:nwork)
+        else
+            allocate(wloc(nwork), mold=b, stat=iostat, errmsg=msg)
+            call check_allocation(iostat, msg, this_module, this_procedure)
+            call init_like_basis(wloc, b)
+            wrk => wloc(1) ; V => wloc(2:nwork)
+        endif
         call wrk%zero()
-        allocate(V(kdim+1), source=b, stat=iostat, errmsg=msg)
-        call check_allocation(iostat, msg, this_module, this_procedure)
         call zero_basis(V)
         allocate(H(kdim+1, kdim), source=zero_rdp, stat=iostat, errmsg=msg)
         call check_allocation(iostat, msg, this_module, this_procedure)
@@ -384,7 +404,7 @@ contains
 
             gmres_iter: do k = 1, kdim
                 !> Preconditioner.
-                wrk = V(k) ; if (ifprecond) call preconditioner%apply(wrk, k, beta, tol)
+                call copy(wrk, V(k)) ; if (ifprecond) call preconditioner%apply(wrk, k, beta, tol)
 
                 !-----------------------------------------
                 !-----     Arnoldi factorization     -----
@@ -430,20 +450,22 @@ contains
             ! Update solution.
             k = min(k, kdim)
             y(1:k, 1:1) => e(:k) ; call trtrs("u", "n", "n", k, 1, H(:k, :k), k, y, k, info)
-            call linear_combination(dx, V(:k), e(:k))
-            if (ifprecond) call preconditioner%apply(dx) ; call x%add(dx)
+            ! dx = V e, computed in the (idle) work vector to avoid an allocation per restart.
+            call linear_combination(wrk, V(:k), e(:k))
+            if (ifprecond) call preconditioner%apply(wrk)
+            call x%add(wrk)
 
             ! Recompute residual for sanity check.
             if (trans) then
-                call A%apply_rmatvec(x, v(1))
+                call A%apply_rmatvec(x, V(1))
             else
-                call A%apply_matvec(x, v(1))
+                call A%apply_matvec(x, V(1))
             endif
-            call v(1)%sub(b) ; call v(1)%chsgn()
+            call V(1)%sub(b) ; call V(1)%chsgn()
 
             ! Initialize new starting Krylov vector if needed.
-            beta = v(1)%norm()
-            if (abs(beta) > 0.0_dp) call v(1)%scal(one_rdp / beta)
+            beta = V(1)%norm()
+            if (abs(beta) > 0.0_dp) call V(1)%scal(one_rdp / beta)
 
             ! Save metadata.
             gmres_meta%n_iter  = gmres_meta%n_iter + 1
@@ -482,6 +504,10 @@ contains
             end select
         end if
 
+        ! Cleanup (a caller-provided workspace is never freed here).
+        if (.not. present(work)) call free_basis(wloc)
+        nullify(wrk, V)
+
         call A%reset_counter(trans, 'gmres%post')
         if (time_lightkrylov()) call timer%stop(this_procedure)
     end procedure gmres_rdp
@@ -494,8 +520,10 @@ contains
         type(gmres_sp_opts)     :: opts
         type(gmres_sp_metadata) :: gmres_meta
 
-        ! Krylov subspace
-        class(abstract_vector_csp), allocatable :: V(:)
+        ! Workspace: work vector and Krylov subspace (pointers into `work` or into `wloc`).
+        class(abstract_vector_csp), allocatable, target :: wloc(:)
+        class(abstract_vector_csp), pointer :: wrk, V(:)
+        integer :: nwork
         ! Hessenberg matrix.
         complex(sp), allocatable :: H(:, :)
         ! Least-squares variables.
@@ -508,7 +536,6 @@ contains
         ! Miscellaneous.
         character(len=*), parameter :: this_procedure = 'gmres_csp'
         integer :: k, iostat
-        class(abstract_vector_csp), allocatable :: dx, wrk
         character(len=256) :: msg
 
         if (time_lightkrylov()) call timer%start(this_procedure)
@@ -530,12 +557,18 @@ contains
         tol   = atol_ + rtol_ * b%norm()
         trans = optval(transpose, .false.)
 
-        ! Initialize working variables.
-        allocate(wrk, source=b, stat=iostat, errmsg=msg)
-        call check_allocation(iostat, msg, this_module, this_procedure)
+        ! Workspace: user-provided, or allocated here and released at exit.
+        nwork = gmres_work_size(kdim)
+        if (present(work)) then
+            call prepare_workspace(work, nwork, b, this_module, this_procedure)
+            wrk => work(1) ; V => work(2:nwork)
+        else
+            allocate(wloc(nwork), mold=b, stat=iostat, errmsg=msg)
+            call check_allocation(iostat, msg, this_module, this_procedure)
+            call init_like_basis(wloc, b)
+            wrk => wloc(1) ; V => wloc(2:nwork)
+        endif
         call wrk%zero()
-        allocate(V(kdim+1), source=b, stat=iostat, errmsg=msg)
-        call check_allocation(iostat, msg, this_module, this_procedure)
         call zero_basis(V)
         allocate(H(kdim+1, kdim), source=zero_csp, stat=iostat, errmsg=msg)
         call check_allocation(iostat, msg, this_module, this_procedure)
@@ -576,7 +609,7 @@ contains
 
             gmres_iter: do k = 1, kdim
                 !> Preconditioner.
-                wrk = V(k) ; if (ifprecond) call preconditioner%apply(wrk, k, beta, tol)
+                call copy(wrk, V(k)) ; if (ifprecond) call preconditioner%apply(wrk, k, beta, tol)
 
                 !-----------------------------------------
                 !-----     Arnoldi factorization     -----
@@ -622,20 +655,22 @@ contains
             ! Update solution.
             k = min(k, kdim)
             y(1:k, 1:1) => e(:k) ; call trtrs("u", "n", "n", k, 1, H(:k, :k), k, y, k, info)
-            call linear_combination(dx, V(:k), e(:k))
-            if (ifprecond) call preconditioner%apply(dx) ; call x%add(dx)
+            ! dx = V e, computed in the (idle) work vector to avoid an allocation per restart.
+            call linear_combination(wrk, V(:k), e(:k))
+            if (ifprecond) call preconditioner%apply(wrk)
+            call x%add(wrk)
 
             ! Recompute residual for sanity check.
             if (trans) then
-                call A%apply_rmatvec(x, v(1))
+                call A%apply_rmatvec(x, V(1))
             else
-                call A%apply_matvec(x, v(1))
+                call A%apply_matvec(x, V(1))
             endif
-            call v(1)%sub(b) ; call v(1)%chsgn()
+            call V(1)%sub(b) ; call V(1)%chsgn()
 
             ! Initialize new starting Krylov vector if needed.
-            beta = v(1)%norm()
-            if (abs(beta) > 0.0_sp) call v(1)%scal(one_csp / beta)
+            beta = V(1)%norm()
+            if (abs(beta) > 0.0_sp) call V(1)%scal(one_csp / beta)
 
             ! Save metadata.
             gmres_meta%n_iter  = gmres_meta%n_iter + 1
@@ -674,6 +709,10 @@ contains
             end select
         end if
 
+        ! Cleanup (a caller-provided workspace is never freed here).
+        if (.not. present(work)) call free_basis(wloc)
+        nullify(wrk, V)
+
         call A%reset_counter(trans, 'gmres%post')
         if (time_lightkrylov()) call timer%stop(this_procedure)
     end procedure gmres_csp
@@ -686,8 +725,10 @@ contains
         type(gmres_dp_opts)     :: opts
         type(gmres_dp_metadata) :: gmres_meta
 
-        ! Krylov subspace
-        class(abstract_vector_cdp), allocatable :: V(:)
+        ! Workspace: work vector and Krylov subspace (pointers into `work` or into `wloc`).
+        class(abstract_vector_cdp), allocatable, target :: wloc(:)
+        class(abstract_vector_cdp), pointer :: wrk, V(:)
+        integer :: nwork
         ! Hessenberg matrix.
         complex(dp), allocatable :: H(:, :)
         ! Least-squares variables.
@@ -700,7 +741,6 @@ contains
         ! Miscellaneous.
         character(len=*), parameter :: this_procedure = 'gmres_cdp'
         integer :: k, iostat
-        class(abstract_vector_cdp), allocatable :: dx, wrk
         character(len=256) :: msg
 
         if (time_lightkrylov()) call timer%start(this_procedure)
@@ -722,12 +762,18 @@ contains
         tol   = atol_ + rtol_ * b%norm()
         trans = optval(transpose, .false.)
 
-        ! Initialize working variables.
-        allocate(wrk, source=b, stat=iostat, errmsg=msg)
-        call check_allocation(iostat, msg, this_module, this_procedure)
+        ! Workspace: user-provided, or allocated here and released at exit.
+        nwork = gmres_work_size(kdim)
+        if (present(work)) then
+            call prepare_workspace(work, nwork, b, this_module, this_procedure)
+            wrk => work(1) ; V => work(2:nwork)
+        else
+            allocate(wloc(nwork), mold=b, stat=iostat, errmsg=msg)
+            call check_allocation(iostat, msg, this_module, this_procedure)
+            call init_like_basis(wloc, b)
+            wrk => wloc(1) ; V => wloc(2:nwork)
+        endif
         call wrk%zero()
-        allocate(V(kdim+1), source=b, stat=iostat, errmsg=msg)
-        call check_allocation(iostat, msg, this_module, this_procedure)
         call zero_basis(V)
         allocate(H(kdim+1, kdim), source=zero_cdp, stat=iostat, errmsg=msg)
         call check_allocation(iostat, msg, this_module, this_procedure)
@@ -768,7 +814,7 @@ contains
 
             gmres_iter: do k = 1, kdim
                 !> Preconditioner.
-                wrk = V(k) ; if (ifprecond) call preconditioner%apply(wrk, k, beta, tol)
+                call copy(wrk, V(k)) ; if (ifprecond) call preconditioner%apply(wrk, k, beta, tol)
 
                 !-----------------------------------------
                 !-----     Arnoldi factorization     -----
@@ -814,20 +860,22 @@ contains
             ! Update solution.
             k = min(k, kdim)
             y(1:k, 1:1) => e(:k) ; call trtrs("u", "n", "n", k, 1, H(:k, :k), k, y, k, info)
-            call linear_combination(dx, V(:k), e(:k))
-            if (ifprecond) call preconditioner%apply(dx) ; call x%add(dx)
+            ! dx = V e, computed in the (idle) work vector to avoid an allocation per restart.
+            call linear_combination(wrk, V(:k), e(:k))
+            if (ifprecond) call preconditioner%apply(wrk)
+            call x%add(wrk)
 
             ! Recompute residual for sanity check.
             if (trans) then
-                call A%apply_rmatvec(x, v(1))
+                call A%apply_rmatvec(x, V(1))
             else
-                call A%apply_matvec(x, v(1))
+                call A%apply_matvec(x, V(1))
             endif
-            call v(1)%sub(b) ; call v(1)%chsgn()
+            call V(1)%sub(b) ; call V(1)%chsgn()
 
             ! Initialize new starting Krylov vector if needed.
-            beta = v(1)%norm()
-            if (abs(beta) > 0.0_dp) call v(1)%scal(one_cdp / beta)
+            beta = V(1)%norm()
+            if (abs(beta) > 0.0_dp) call V(1)%scal(one_cdp / beta)
 
             ! Save metadata.
             gmres_meta%n_iter  = gmres_meta%n_iter + 1
@@ -865,6 +913,10 @@ contains
                 call type_error('meta','gmres_dp_metadata','OUT',this_module,this_procedure)
             end select
         end if
+
+        ! Cleanup (a caller-provided workspace is never freed here).
+        if (.not. present(work)) call free_basis(wloc)
+        nullify(wrk, V)
 
         call A%reset_counter(trans, 'gmres%post')
         if (time_lightkrylov()) call timer%stop(this_procedure)

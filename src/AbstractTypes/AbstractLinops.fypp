@@ -83,7 +83,7 @@ module LightKrylov_AbstractLinops
             !! Linear operator \(\mathbf{A}\).
             class(abstract_vector_${type[0]}$${kind}$), intent(in)  :: vec_in
             !! Vector to be multiplied by \(\mathbf{A}\).
-            class(abstract_vector_${type[0]}$${kind}$), intent(out) :: vec_out
+            class(abstract_vector_${type[0]}$${kind}$), intent(inout) :: vec_out
             !! Result of the matrix-vector product.
         end subroutine abstract_matvec_${type[0]}$${kind}$
     end interface
@@ -224,7 +224,7 @@ module LightKrylov_AbstractLinops
             !! Linear operator \(\mathbf{A}\).
             class(abstract_vector_${type[0]}$${kind}$), intent(in)  :: vec_in
             !! Vector to be multiplied by \(\mathbf{A}\).
-            class(abstract_vector_${type[0]}$${kind}$), intent(out) :: vec_out
+            class(abstract_vector_${type[0]}$${kind}$), intent(inout) :: vec_out
             !! Result of the matrix-vector product.
         end subroutine abstract_sym_matvec_${type[0]}$${kind}$
     end interface
@@ -252,7 +252,7 @@ module LightKrylov_AbstractLinops
             !! Linear operator \(\mathbf{A}\).
             class(abstract_vector_${type[0]}$${kind}$), intent(in)  :: vec_in
             !! Vector to be multiplied by \(\mathbf{A}\).
-            class(abstract_vector_${type[0]}$${kind}$), intent(out) :: vec_out
+            class(abstract_vector_${type[0]}$${kind}$), intent(inout) :: vec_out
             !! Result of the matrix-vector product.
         end subroutine abstract_herm_matvec_${type[0]}$${kind}$
     end interface
@@ -400,7 +400,7 @@ contains
         implicit none(type, external)
         class(abstract_linop_${type[0]}$${kind}$), intent(inout) :: self
         class(abstract_vector_${type[0]}$${kind}$), intent(in) :: vec_in
-        class(abstract_vector_${type[0]}$${kind}$), intent(out) :: vec_out
+        class(abstract_vector_${type[0]}$${kind}$), intent(inout) :: vec_out
         ! internal
         character(len=128) :: msg
         self%matvec_counter = self%matvec_counter + 1
@@ -418,7 +418,7 @@ contains
         implicit none(type, external)
         class(abstract_linop_${type[0]}$${kind}$), intent(inout) :: self
         class(abstract_vector_${type[0]}$${kind}$), intent(in) :: vec_in
-        class(abstract_vector_${type[0]}$${kind}$), intent(out) :: vec_out
+        class(abstract_vector_${type[0]}$${kind}$), intent(inout) :: vec_out
         ! internal
         character(len=128) :: msg
         self%rmatvec_counter = self%rmatvec_counter + 1
@@ -436,7 +436,7 @@ contains
         implicit none(type, external)
         class(abstract_sym_linop_${type[0]}$${kind}$), intent(inout) :: self
         class(abstract_vector_${type[0]}$${kind}$), intent(in) :: vec_in
-        class(abstract_vector_${type[0]}$${kind}$), intent(out) :: vec_out
+        class(abstract_vector_${type[0]}$${kind}$), intent(inout) :: vec_out
         ! internal
         character(len=128) :: msg
         self%matvec_counter = self%matvec_counter + 1
@@ -454,7 +454,7 @@ contains
         implicit none(type, external)
         class(abstract_hermitian_linop_${type[0]}$${kind}$), intent(inout) :: self
         class(abstract_vector_${type[0]}$${kind}$), intent(in) :: vec_in
-        class(abstract_vector_${type[0]}$${kind}$), intent(out) :: vec_out
+        class(abstract_vector_${type[0]}$${kind}$), intent(inout) :: vec_out
         ! internal
         character(len=128) :: msg
         self%matvec_counter = self%matvec_counter + 1
@@ -480,7 +480,7 @@ contains
         implicit none(type, external)
         class(Id_${type[0]}$${kind}$), intent(inout) :: self
         class(abstract_vector_${type[0]}$${kind}$), intent(in) :: vec_in
-        class(abstract_vector_${type[0]}$${kind}$), intent(out) :: vec_out
+        class(abstract_vector_${type[0]}$${kind}$), intent(inout) :: vec_out
         call copy(vec_out, vec_in)
     end subroutine id_matvec_${type[0]}$${kind}$
     #:endfor
@@ -490,7 +490,7 @@ contains
         implicit none(type, external)
         class(scaled_linop_${type[0]}$${kind}$), intent(inout) :: self
         class(abstract_vector_${type[0]}$${kind}$), intent(in) :: vec_in
-        class(abstract_vector_${type[0]}$${kind}$), intent(out) :: vec_out
+        class(abstract_vector_${type[0]}$${kind}$), intent(inout) :: vec_out
         call self%A%apply_matvec(vec_in, vec_out) ; call vec_out%scal(self%sigma)
     end subroutine scaled_matvec_${type[0]}$${kind}$
 
@@ -498,7 +498,7 @@ contains
         implicit none(type, external)
         class(scaled_linop_${type[0]}$${kind}$), intent(inout) :: self
         class(abstract_vector_${type[0]}$${kind}$), intent(in) :: vec_in
-        class(abstract_vector_${type[0]}$${kind}$), intent(out) :: vec_out
+        class(abstract_vector_${type[0]}$${kind}$), intent(inout) :: vec_out
         call self%A%apply_rmatvec(vec_in, vec_out) ; call vec_out%scal(self%sigma)
     end subroutine scaled_rmatvec_${type[0]}$${kind}$
     #:endfor
@@ -508,7 +508,7 @@ contains
         implicit none(type, external)
         class(axpby_linop_${type[0]}$${kind}$), intent(inout) :: self
         class(abstract_vector_${type[0]}$${kind}$), intent(in) :: vec_in
-        class(abstract_vector_${type[0]}$${kind}$), intent(out) :: vec_out
+        class(abstract_vector_${type[0]}$${kind}$), intent(inout) :: vec_out
 
         ! Working array.
         class(abstract_vector_${type[0]}$${kind}$), allocatable :: wrk
@@ -518,6 +518,7 @@ contains
         ! Allocate working array.
         allocate(wrk, mold=vec_in, stat=iostat, errmsg=errmsg)
         call check_allocation(iostat, errmsg, this_module, "axpby_matvec_${type[0]}$${kind}$")
+        call wrk%init_like(vec_in)
         call wrk%zero()
 
         ! w = A @ x
@@ -536,13 +537,16 @@ contains
 
         ! y = alpha*w + beta*y
         call vec_out%axpby(self%alpha, wrk, self%beta)
+
+        ! Cleanup
+        call wrk%free()
     end subroutine axpby_matvec_${type[0]}$${kind}$
 
     subroutine axpby_rmatvec_${type[0]}$${kind}$(self, vec_in, vec_out)
         implicit none(type, external)
         class(axpby_linop_${type[0]}$${kind}$), intent(inout) :: self
         class(abstract_vector_${type[0]}$${kind}$), intent(in) :: vec_in
-        class(abstract_vector_${type[0]}$${kind}$), intent(out) :: vec_out
+        class(abstract_vector_${type[0]}$${kind}$), intent(inout) :: vec_out
 
         ! Working array.
         class(abstract_vector_${type[0]}$${kind}$), allocatable :: wrk
@@ -552,6 +556,7 @@ contains
         ! Allocate working array.
         allocate(wrk, mold=vec_in, stat=iostat, errmsg=errmsg)
         call check_allocation(iostat, errmsg, this_module, "axpby_rmatvec_${type[0]}$${kind}$")
+        call wrk%init_like(vec_in)
         call wrk%zero()
 
         ! w = A @ x
@@ -570,6 +575,9 @@ contains
 
         ! y = alpha*w + beta*y
         call vec_out%axpby(self%alpha, wrk, self%beta)
+
+        ! Cleanup
+        call wrk%free()
     end subroutine axpby_rmatvec_${type[0]}$${kind}$
 
     #:endfor
@@ -594,7 +602,7 @@ contains
         implicit none(type, external)
         class(adjoint_linop_${type[0]}$${kind}$), intent(inout) :: self
         class(abstract_vector_${type[0]}$${kind}$), intent(in) :: vec_in
-        class(abstract_vector_${type[0]}$${kind}$), intent(out) :: vec_out
+        class(abstract_vector_${type[0]}$${kind}$), intent(inout) :: vec_out
         call self%A%apply_rmatvec(vec_in, vec_out)
     end subroutine adjoint_matvec_${type[0]}$${kind}$
 
@@ -602,7 +610,7 @@ contains
         implicit none(type, external)
         class(adjoint_linop_${type[0]}$${kind}$), intent(inout) :: self
         class(abstract_vector_${type[0]}$${kind}$), intent(in) :: vec_in
-        class(abstract_vector_${type[0]}$${kind}$), intent(out) :: vec_out
+        class(abstract_vector_${type[0]}$${kind}$), intent(inout) :: vec_out
         call self%A%apply_matvec(vec_in, vec_out)
     end subroutine adjoint_rmatvec_${type[0]}$${kind}$
 
@@ -617,7 +625,7 @@ contains
         implicit none(type, external)
         class(dense_linop_${type[0]}$${kind}$), intent(inout) :: self
         class(abstract_vector_${type[0]}$${kind}$), intent(in) :: vec_in
-        class(abstract_vector_${type[0]}$${kind}$), intent(out) :: vec_out
+        class(abstract_vector_${type[0]}$${kind}$), intent(inout) :: vec_out
         select type(vec_in)
         type is(dense_vector_${type[0]}$${kind}$)
             select type(vec_out)
@@ -627,7 +635,7 @@ contains
                 ${type}$ :: alpha, beta
                 m = size(self%data, 1) ; n = size(self%data, 2)
                 alpha = one_${type[0]}$${kind}$ ; beta = zero_${type[0]}$${kind}$
-                vec_out = vec_in
+                call copy(vec_out, vec_in)
                 call gemv("N", m, n, alpha, self%data, m, vec_in%data, 1, beta, vec_out%data, 1)
                 end block
             class default
@@ -642,7 +650,7 @@ contains
         implicit none(type, external)
         class(dense_linop_${type[0]}$${kind}$), intent(inout) :: self
         class(abstract_vector_${type[0]}$${kind}$), intent(in) :: vec_in
-        class(abstract_vector_${type[0]}$${kind}$), intent(out) :: vec_out
+        class(abstract_vector_${type[0]}$${kind}$), intent(inout) :: vec_out
         select type(vec_in)
         type is(dense_vector_${type[0]}$${kind}$)
             select type(vec_out)
@@ -652,7 +660,7 @@ contains
                 ${type}$ :: alpha, beta
                 m = size(self%data, 1) ; n = size(self%data, 2)
                 alpha = one_${type[0]}$${kind}$ ; beta = zero_${type[0]}$${kind}$
-                vec_out = vec_in
+                call copy(vec_out, vec_in)
                 #:if type[0] == "r"
                 call gemv("T", m, n, alpha, self%data, m, vec_in%data, 1, beta, vec_out%data, 1)
                 #:else

@@ -47,6 +47,8 @@ contains
     subroutine test_matvec_rsp(error)
         ! Error to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_matvec_rsp"
         ! Test vectors.
         type(dense_vector_rsp) :: x, y
         real(sp) :: x_(n), y_(n)
@@ -66,7 +68,7 @@ contains
 
         ! Check result.
         call check(error, norm(y%data - matmul(A%data, x%data), 2) < rtol_sp)
-        call check_test(error, 'test_matvec_rsp', eq='norm(y - A @ x)')
+        call check_test(error, this_test, eq='norm(y - A @ x)')
         
         return
     end subroutine test_matvec_rsp
@@ -74,6 +76,8 @@ contains
     subroutine test_rmatvec_rsp(error)
         ! Error to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_rmatvec_rsp"
         ! Test vectors.
         type(dense_vector_rsp) :: x, y
         real(sp) :: x_(n), y_(n)
@@ -93,7 +97,7 @@ contains
 
         ! Check result.
         call check(error, norm(y%data - matmul(hermitian(A%data), x%data), 2) < rtol_sp)
-        call check_test(error, 'test_rmatvec_rsp', eq='norm(y - A.H @ x)')
+        call check_test(error, this_test, eq='norm(y - A.H @ x)')
        
         return
     end subroutine test_rmatvec_rsp
@@ -101,6 +105,8 @@ contains
     subroutine test_adjoint_matvec_rsp(error)
         ! Error to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_adjoint_matvec_rsp"
         ! Test vectors.
         type(dense_vector_rsp) :: x, y
         real(sp) :: x_(n), y_(n)
@@ -121,7 +127,7 @@ contains
 
         ! Check result.
         call check(error, norm(y%data - matmul(hermitian(A%data), x%data), 2) < rtol_sp)
-        call check_test(error, 'test_adjoint_matvec_rsp', eq='norm(y - adjoint(A) @ x)')
+        call check_test(error, this_test, eq='norm(y - adjoint(A) @ x)')
 
        return
     end subroutine test_adjoint_matvec_rsp
@@ -129,6 +135,8 @@ contains
     subroutine test_adjoint_rmatvec_rsp(error)
         ! Error to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_adjoint_rmatvec_rsp"
         ! Test vectors.
         type(dense_vector_rsp) :: x, y
         real(sp) :: x_(n), y_(n)
@@ -149,13 +157,15 @@ contains
 
         ! Check result.
         call check(error, norm(y%data - matmul(A%data, x%data), 2) < rtol_sp)
-        call check_test(error, 'test_adjoint_rmatvec_rsp', eq='norm(y - A @ x)')
+        call check_test(error, this_test, eq='norm(y - A @ x)')
 
        return
     end subroutine test_adjoint_rmatvec_rsp
 
     subroutine test_linop_axioms_rsp(error)
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_linop_axioms_rsp"
         type(dense_linop_rsp) :: A
         type(dense_vector_rsp) :: x
         real(sp) :: x_(n)
@@ -167,7 +177,7 @@ contains
         x_ = 0.0_sp ; x = dense_vector(x_)
         success = verify_linop_axioms(A, x)
         call check(error, success .eqv. .true.)
-        call check_test(error, 'test_linop_axioms_rsp', eq='Linear operator axioms')
+        call check_test(error, this_test, eq='Linear operator axioms')
     end subroutine test_linop_axioms_rsp
 
     subroutine collect_linop_rdp_testsuite(testsuite)
@@ -186,6 +196,8 @@ contains
     subroutine test_matvec_rdp(error)
         ! Error to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_matvec_rdp"
         ! Test vectors.
         type(dense_vector_rdp) :: x, y
         real(dp) :: x_(n), y_(n)
@@ -205,7 +217,7 @@ contains
 
         ! Check result.
         call check(error, norm(y%data - matmul(A%data, x%data), 2) < rtol_dp)
-        call check_test(error, 'test_matvec_rdp', eq='norm(y - A @ x)')
+        call check_test(error, this_test, eq='norm(y - A @ x)')
         
         return
     end subroutine test_matvec_rdp
@@ -213,6 +225,8 @@ contains
     subroutine test_rmatvec_rdp(error)
         ! Error to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_rmatvec_rdp"
         ! Test vectors.
         type(dense_vector_rdp) :: x, y
         real(dp) :: x_(n), y_(n)
@@ -232,7 +246,7 @@ contains
 
         ! Check result.
         call check(error, norm(y%data - matmul(hermitian(A%data), x%data), 2) < rtol_dp)
-        call check_test(error, 'test_rmatvec_rdp', eq='norm(y - A.H @ x)')
+        call check_test(error, this_test, eq='norm(y - A.H @ x)')
        
         return
     end subroutine test_rmatvec_rdp
@@ -240,6 +254,8 @@ contains
     subroutine test_adjoint_matvec_rdp(error)
         ! Error to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_adjoint_matvec_rdp"
         ! Test vectors.
         type(dense_vector_rdp) :: x, y
         real(dp) :: x_(n), y_(n)
@@ -260,7 +276,7 @@ contains
 
         ! Check result.
         call check(error, norm(y%data - matmul(hermitian(A%data), x%data), 2) < rtol_dp)
-        call check_test(error, 'test_adjoint_matvec_rdp', eq='norm(y - adjoint(A) @ x)')
+        call check_test(error, this_test, eq='norm(y - adjoint(A) @ x)')
 
        return
     end subroutine test_adjoint_matvec_rdp
@@ -268,6 +284,8 @@ contains
     subroutine test_adjoint_rmatvec_rdp(error)
         ! Error to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_adjoint_rmatvec_rdp"
         ! Test vectors.
         type(dense_vector_rdp) :: x, y
         real(dp) :: x_(n), y_(n)
@@ -288,13 +306,15 @@ contains
 
         ! Check result.
         call check(error, norm(y%data - matmul(A%data, x%data), 2) < rtol_dp)
-        call check_test(error, 'test_adjoint_rmatvec_rdp', eq='norm(y - A @ x)')
+        call check_test(error, this_test, eq='norm(y - A @ x)')
 
        return
     end subroutine test_adjoint_rmatvec_rdp
 
     subroutine test_linop_axioms_rdp(error)
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_linop_axioms_rdp"
         type(dense_linop_rdp) :: A
         type(dense_vector_rdp) :: x
         real(dp) :: x_(n)
@@ -306,7 +326,7 @@ contains
         x_ = 0.0_dp ; x = dense_vector(x_)
         success = verify_linop_axioms(A, x)
         call check(error, success .eqv. .true.)
-        call check_test(error, 'test_linop_axioms_rdp', eq='Linear operator axioms')
+        call check_test(error, this_test, eq='Linear operator axioms')
     end subroutine test_linop_axioms_rdp
 
     subroutine collect_linop_csp_testsuite(testsuite)
@@ -325,6 +345,8 @@ contains
     subroutine test_matvec_csp(error)
         ! Error to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_matvec_csp"
         ! Test vectors.
         type(dense_vector_csp) :: x, y
         complex(sp) :: x_(n), y_(n)
@@ -345,7 +367,7 @@ contains
 
         ! Check result.
         call check(error, norm(y%data - matmul(A%data, x%data), 2) < rtol_sp)
-        call check_test(error, 'test_matvec_csp', eq='norm(y - A @ x)')
+        call check_test(error, this_test, eq='norm(y - A @ x)')
         
         return
     end subroutine test_matvec_csp
@@ -353,6 +375,8 @@ contains
     subroutine test_rmatvec_csp(error)
         ! Error to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_rmatvec_csp"
         ! Test vectors.
         type(dense_vector_csp) :: x, y
         complex(sp) :: x_(n), y_(n)
@@ -373,7 +397,7 @@ contains
 
         ! Check result.
         call check(error, norm(y%data - matmul(hermitian(A%data), x%data), 2) < rtol_sp)
-        call check_test(error, 'test_rmatvec_csp', eq='norm(y - A.H @ x)')
+        call check_test(error, this_test, eq='norm(y - A.H @ x)')
        
         return
     end subroutine test_rmatvec_csp
@@ -381,6 +405,8 @@ contains
     subroutine test_adjoint_matvec_csp(error)
         ! Error to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_adjoint_matvec_csp"
         ! Test vectors.
         type(dense_vector_csp) :: x, y
         complex(sp) :: x_(n), y_(n)
@@ -402,7 +428,7 @@ contains
 
         ! Check result.
         call check(error, norm(y%data - matmul(hermitian(A%data), x%data), 2) < rtol_sp)
-        call check_test(error, 'test_adjoint_matvec_csp', eq='norm(y - adjoint(A) @ x)')
+        call check_test(error, this_test, eq='norm(y - adjoint(A) @ x)')
 
        return
     end subroutine test_adjoint_matvec_csp
@@ -410,6 +436,8 @@ contains
     subroutine test_adjoint_rmatvec_csp(error)
         ! Error to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_adjoint_rmatvec_csp"
         ! Test vectors.
         type(dense_vector_csp) :: x, y
         complex(sp) :: x_(n), y_(n)
@@ -431,13 +459,15 @@ contains
 
         ! Check result.
         call check(error, norm(y%data - matmul(A%data, x%data), 2) < rtol_sp)
-        call check_test(error, 'test_adjoint_rmatvec_csp', eq='norm(y - A @ x)')
+        call check_test(error, this_test, eq='norm(y - A @ x)')
 
        return
     end subroutine test_adjoint_rmatvec_csp
 
     subroutine test_linop_axioms_csp(error)
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_linop_axioms_csp"
         type(dense_linop_csp) :: A
         type(dense_vector_csp) :: x
         complex(sp) :: x_(n)
@@ -450,7 +480,7 @@ contains
         x_ = 0.0_sp ; x = dense_vector(x_)
         success = verify_linop_axioms(A, x)
         call check(error, success .eqv. .true.)
-        call check_test(error, 'test_linop_axioms_csp', eq='Linear operator axioms')
+        call check_test(error, this_test, eq='Linear operator axioms')
     end subroutine test_linop_axioms_csp
 
     subroutine collect_linop_cdp_testsuite(testsuite)
@@ -469,6 +499,8 @@ contains
     subroutine test_matvec_cdp(error)
         ! Error to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_matvec_cdp"
         ! Test vectors.
         type(dense_vector_cdp) :: x, y
         complex(dp) :: x_(n), y_(n)
@@ -489,7 +521,7 @@ contains
 
         ! Check result.
         call check(error, norm(y%data - matmul(A%data, x%data), 2) < rtol_dp)
-        call check_test(error, 'test_matvec_cdp', eq='norm(y - A @ x)')
+        call check_test(error, this_test, eq='norm(y - A @ x)')
         
         return
     end subroutine test_matvec_cdp
@@ -497,6 +529,8 @@ contains
     subroutine test_rmatvec_cdp(error)
         ! Error to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_rmatvec_cdp"
         ! Test vectors.
         type(dense_vector_cdp) :: x, y
         complex(dp) :: x_(n), y_(n)
@@ -517,7 +551,7 @@ contains
 
         ! Check result.
         call check(error, norm(y%data - matmul(hermitian(A%data), x%data), 2) < rtol_dp)
-        call check_test(error, 'test_rmatvec_cdp', eq='norm(y - A.H @ x)')
+        call check_test(error, this_test, eq='norm(y - A.H @ x)')
        
         return
     end subroutine test_rmatvec_cdp
@@ -525,6 +559,8 @@ contains
     subroutine test_adjoint_matvec_cdp(error)
         ! Error to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_adjoint_matvec_cdp"
         ! Test vectors.
         type(dense_vector_cdp) :: x, y
         complex(dp) :: x_(n), y_(n)
@@ -546,7 +582,7 @@ contains
 
         ! Check result.
         call check(error, norm(y%data - matmul(hermitian(A%data), x%data), 2) < rtol_dp)
-        call check_test(error, 'test_adjoint_matvec_cdp', eq='norm(y - adjoint(A) @ x)')
+        call check_test(error, this_test, eq='norm(y - adjoint(A) @ x)')
 
        return
     end subroutine test_adjoint_matvec_cdp
@@ -554,6 +590,8 @@ contains
     subroutine test_adjoint_rmatvec_cdp(error)
         ! Error to be returned.
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_adjoint_rmatvec_cdp"
         ! Test vectors.
         type(dense_vector_cdp) :: x, y
         complex(dp) :: x_(n), y_(n)
@@ -575,13 +613,15 @@ contains
 
         ! Check result.
         call check(error, norm(y%data - matmul(A%data, x%data), 2) < rtol_dp)
-        call check_test(error, 'test_adjoint_rmatvec_cdp', eq='norm(y - A @ x)')
+        call check_test(error, this_test, eq='norm(y - A @ x)')
 
        return
     end subroutine test_adjoint_rmatvec_cdp
 
     subroutine test_linop_axioms_cdp(error)
         type(error_type), allocatable, intent(out) :: error
+        ! internal
+        character(len=*), parameter :: this_test = "test_linop_axioms_cdp"
         type(dense_linop_cdp) :: A
         type(dense_vector_cdp) :: x
         complex(dp) :: x_(n)
@@ -594,7 +634,7 @@ contains
         x_ = 0.0_dp ; x = dense_vector(x_)
         success = verify_linop_axioms(A, x)
         call check(error, success .eqv. .true.)
-        call check_test(error, 'test_linop_axioms_cdp', eq='Linear operator axioms')
+        call check_test(error, this_test, eq='Linear operator axioms')
     end subroutine test_linop_axioms_cdp
 
 end module TestLinops

@@ -77,7 +77,7 @@ module LightKrylov_AbstractSystems
             !! System
             class(abstract_vector_rsp), intent(in)  :: vec_in
             !! State
-            class(abstract_vector_rsp), intent(out) :: vec_out
+            class(abstract_vector_rsp), intent(inout) :: vec_out
             !! Response
             real(sp),                   intent(in)  :: atol
             !! Solver tolerance
@@ -122,7 +122,7 @@ module LightKrylov_AbstractSystems
             !! System
             class(abstract_vector_rdp), intent(in)  :: vec_in
             !! State
-            class(abstract_vector_rdp), intent(out) :: vec_out
+            class(abstract_vector_rdp), intent(inout) :: vec_out
             !! Response
             real(dp),                   intent(in)  :: atol
             !! Solver tolerance
@@ -167,7 +167,7 @@ module LightKrylov_AbstractSystems
             !! System
             class(abstract_vector_csp), intent(in)  :: vec_in
             !! State
-            class(abstract_vector_csp), intent(out) :: vec_out
+            class(abstract_vector_csp), intent(inout) :: vec_out
             !! Response
             real(sp),                   intent(in)  :: atol
             !! Solver tolerance
@@ -212,7 +212,7 @@ module LightKrylov_AbstractSystems
             !! System
             class(abstract_vector_cdp), intent(in)  :: vec_in
             !! State
-            class(abstract_vector_cdp), intent(out) :: vec_out
+            class(abstract_vector_cdp), intent(inout) :: vec_out
             !! Response
             real(dp),                   intent(in)  :: atol
             !! Solver tolerance
@@ -304,7 +304,7 @@ contains
         implicit none(type, external)
         class(abstract_system_rsp), intent(inout) :: self
         class(abstract_vector_rsp), intent(in)    :: vec_in
-        class(abstract_vector_rsp), intent(out)   :: vec_out
+        class(abstract_vector_rsp), intent(inout) :: vec_out
         real(sp),                             intent(in)    :: atol
         ! internal
         character(len=128) :: msg
@@ -322,7 +322,7 @@ contains
         implicit none(type, external)
         class(abstract_system_rdp), intent(inout) :: self
         class(abstract_vector_rdp), intent(in)    :: vec_in
-        class(abstract_vector_rdp), intent(out)   :: vec_out
+        class(abstract_vector_rdp), intent(inout) :: vec_out
         real(dp),                             intent(in)    :: atol
         ! internal
         character(len=128) :: msg
@@ -340,7 +340,7 @@ contains
         implicit none(type, external)
         class(abstract_system_csp), intent(inout) :: self
         class(abstract_vector_csp), intent(in)    :: vec_in
-        class(abstract_vector_csp), intent(out)   :: vec_out
+        class(abstract_vector_csp), intent(inout) :: vec_out
         real(sp),                             intent(in)    :: atol
         ! internal
         character(len=128) :: msg
@@ -358,7 +358,7 @@ contains
         implicit none(type, external)
         class(abstract_system_cdp), intent(inout) :: self
         class(abstract_vector_cdp), intent(in)    :: vec_in
-        class(abstract_vector_cdp), intent(out)   :: vec_out
+        class(abstract_vector_cdp), intent(inout) :: vec_out
         real(dp),                             intent(in)    :: atol
         ! internal
         character(len=128) :: msg
@@ -429,6 +429,10 @@ contains
 
         !> Reference response.
         allocate(X0, Fx, dF, alpha_x, delta, Jdelta, wrk, mold=sys%jacobian%X)
+        call X0%init_like(sys%jacobian%X);      call Fx%init_like(sys%jacobian%X)
+        call dF%init_like(sys%jacobian%X);      call alpha_x%init_like(sys%jacobian%X)
+        call delta%init_like(sys%jacobian%X);   call Jdelta%init_like(sys%jacobian%X)
+        call wrk%init_like(sys%jacobian%X)
         call X0%zero()
         call X0%add(sys%jacobian%X) 
         xnorm = X0%norm()
@@ -485,6 +489,8 @@ contains
                 r1_prev = r1
             end do steps
         end do
+        call X0%free();    call Fx%free();     call dF%free();   call alpha_x%free()
+        call delta%free(); call Jdelta%free(); call wrk%free()
         deallocate(X0, Fx, dF, alpha_x, delta, Jdelta, wrk)
     end subroutine taylor_test_system_linearization_rsp
 
@@ -540,6 +546,10 @@ contains
 
         !> Reference response.
         allocate(X0, Fx, dF, alpha_x, delta, Jdelta, wrk, mold=sys%jacobian%X)
+        call X0%init_like(sys%jacobian%X);      call Fx%init_like(sys%jacobian%X)
+        call dF%init_like(sys%jacobian%X);      call alpha_x%init_like(sys%jacobian%X)
+        call delta%init_like(sys%jacobian%X);   call Jdelta%init_like(sys%jacobian%X)
+        call wrk%init_like(sys%jacobian%X)
         call X0%zero()
         call X0%add(sys%jacobian%X) 
         xnorm = X0%norm()
@@ -596,6 +606,8 @@ contains
                 r1_prev = r1
             end do steps
         end do
+        call X0%free();    call Fx%free();     call dF%free();   call alpha_x%free()
+        call delta%free(); call Jdelta%free(); call wrk%free()
         deallocate(X0, Fx, dF, alpha_x, delta, Jdelta, wrk)
     end subroutine taylor_test_system_linearization_rdp
 
@@ -651,6 +663,10 @@ contains
 
         !> Reference response.
         allocate(X0, Fx, dF, alpha_x, delta, Jdelta, wrk, mold=sys%jacobian%X)
+        call X0%init_like(sys%jacobian%X);      call Fx%init_like(sys%jacobian%X)
+        call dF%init_like(sys%jacobian%X);      call alpha_x%init_like(sys%jacobian%X)
+        call delta%init_like(sys%jacobian%X);   call Jdelta%init_like(sys%jacobian%X)
+        call wrk%init_like(sys%jacobian%X)
         call X0%zero()
         call X0%add(sys%jacobian%X) 
         xnorm = X0%norm()
@@ -709,6 +725,8 @@ contains
                 r1_prev = r1
             end do steps
         end do
+        call X0%free();    call Fx%free();     call dF%free();   call alpha_x%free()
+        call delta%free(); call Jdelta%free(); call wrk%free()
         deallocate(X0, Fx, dF, alpha_x, delta, Jdelta, wrk)
     end subroutine taylor_test_system_linearization_csp
 
@@ -764,6 +782,10 @@ contains
 
         !> Reference response.
         allocate(X0, Fx, dF, alpha_x, delta, Jdelta, wrk, mold=sys%jacobian%X)
+        call X0%init_like(sys%jacobian%X);      call Fx%init_like(sys%jacobian%X)
+        call dF%init_like(sys%jacobian%X);      call alpha_x%init_like(sys%jacobian%X)
+        call delta%init_like(sys%jacobian%X);   call Jdelta%init_like(sys%jacobian%X)
+        call wrk%init_like(sys%jacobian%X)
         call X0%zero()
         call X0%add(sys%jacobian%X) 
         xnorm = X0%norm()
@@ -822,6 +844,8 @@ contains
                 r1_prev = r1
             end do steps
         end do
+        call X0%free();    call Fx%free();     call dF%free();   call alpha_x%free()
+        call delta%free(); call Jdelta%free(); call wrk%free()
         deallocate(X0, Fx, dF, alpha_x, delta, Jdelta, wrk)
     end subroutine taylor_test_system_linearization_cdp
 

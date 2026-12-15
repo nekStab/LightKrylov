@@ -44,6 +44,7 @@ module LightKrylov_ExpmLib
     public :: krylov_exptA_rdp
     public :: krylov_exptA_csp
     public :: krylov_exptA_cdp
+    public :: kexpm_work_size
 
     !-----------------------------------------------------------
     !-----     Options and metadata for `kexpm_substep`     -----
@@ -246,8 +247,8 @@ module LightKrylov_ExpmLib
             import abstract_vector_rsp
             import abstract_linop_rsp
             implicit none(type, external)
-            class(abstract_vector_rsp), intent(out) :: vec_out
-            !! Solution vector.
+            class(abstract_vector_rsp), intent(inout) :: vec_out
+            !! Solution vector. Allocated by the caller; its content is overwritten.
             class(abstract_linop_rsp), intent(inout) :: A
             !! Linear operator to be exponentiated.
             class(abstract_vector_rsp), intent(in) :: vec_in
@@ -266,8 +267,8 @@ module LightKrylov_ExpmLib
             import abstract_vector_rdp
             import abstract_linop_rdp
             implicit none(type, external)
-            class(abstract_vector_rdp), intent(out) :: vec_out
-            !! Solution vector.
+            class(abstract_vector_rdp), intent(inout) :: vec_out
+            !! Solution vector. Allocated by the caller; its content is overwritten.
             class(abstract_linop_rdp), intent(inout) :: A
             !! Linear operator to be exponentiated.
             class(abstract_vector_rdp), intent(in) :: vec_in
@@ -286,8 +287,8 @@ module LightKrylov_ExpmLib
             import abstract_vector_csp
             import abstract_linop_csp
             implicit none(type, external)
-            class(abstract_vector_csp), intent(out) :: vec_out
-            !! Solution vector.
+            class(abstract_vector_csp), intent(inout) :: vec_out
+            !! Solution vector. Allocated by the caller; its content is overwritten.
             class(abstract_linop_csp), intent(inout) :: A
             !! Linear operator to be exponentiated.
             class(abstract_vector_csp), intent(in) :: vec_in
@@ -306,8 +307,8 @@ module LightKrylov_ExpmLib
             import abstract_vector_cdp
             import abstract_linop_cdp
             implicit none(type, external)
-            class(abstract_vector_cdp), intent(out) :: vec_out
-            !! Solution vector.
+            class(abstract_vector_cdp), intent(inout) :: vec_out
+            !! Solution vector. Allocated by the caller; its content is overwritten.
             class(abstract_linop_cdp), intent(inout) :: A
             !! Linear operator to be exponentiated.
             class(abstract_vector_cdp), intent(in) :: vec_in
@@ -336,7 +337,8 @@ module LightKrylov_ExpmLib
         !!
         !!  ### Arguments
         !!
-        !!  - `c`   :   Output vector (or vectors). It is an `intent(out)` argument.
+        !!  - `c`   :   Output vector (or vectors), allocated by the caller. Its content is
+        !!              overwritten. It is an `intent(inout)` argument.
         !!
         !!  - `A`   :   Linear operator to be exponentiated. It is an `intent(inout)` argument.
         !!
@@ -479,6 +481,19 @@ module LightKrylov_ExpmLib
     end interface
 
 contains
+
+    pure integer function kexpm_work_size(kdim, blksize) result(nwork)
+        !! Number of vectors required in the `X` argument of `kexpm`: `p*(kdim + 1)`,
+        !! with `p = size(B)` (1 for a single vector) and `kdim` block-Arnoldi steps.
+        integer, optional, intent(in) :: kdim
+        !! Maximum dimension of the Krylov subspace (default 100, as in `kexpm`).
+        integer, optional, intent(in) :: blksize
+        !! Number of input vectors, i.e. `size(B)` for the block variant (default 1).
+        integer :: k, p
+        k = optval(kdim, 100) ; p = optval(blksize, 1)
+        nwork = p*(k + 1)
+    end function kexpm_work_size
+
     !-------------------------------------------------------------------
     !-----     Public driver : single vector, fixed time horizon     -----
     !-------------------------------------------------------------------
@@ -507,7 +522,7 @@ contains
         type(kexpm_workspace_rsp), optional, intent(inout) :: work
         !! Optional reusable workspace (basis, H, E): no allocation after the first call.
 
-        ! ----- Internal variables -----
+        ! internal
         character(len=*), parameter :: this_procedure = 'kexpm_vec_rsp'
         type(kexpm_workspace_rsp) :: wloc
         integer :: nsteps
@@ -556,9 +571,12 @@ contains
         integer, intent(in) :: nvec
         type(kexpm_workspace_rsp), intent(inout) :: work
         class(abstract_vector_rsp), optional, intent(inout) :: X(:)
+        ! internal
+        character(len=*), parameter :: this_procedure = 'kexpm_vec_dispatch_rsp'
 
         call ensure_dense_rsp(work, nvec)
         if (present(X)) then
+            call prepare_workspace(X, nvec, b, this_module, this_procedure)
             call kexpm_vec_kernel_rsp(c, A, b, tau, tol, info, transpose, X(:nvec), work%H, work%Ebuf)
         else
             call ensure_basis_rsp(work, nvec, b)
@@ -579,8 +597,8 @@ contains
         real(sp), intent(inout) :: H(:, :)
         real(sp), intent(inout), target, contiguous :: Ebuf(:)
 
-        ! ----- Internal variables -----
-        character(len=*), parameter :: this_procedure = 'kexpm_vec_rsp'
+        ! internal
+        character(len=*), parameter :: this_procedure = 'kexpm_vec_kernel_rsp'
         real(sp) :: beta, err_est
         integer :: kp, ksteps
         logical :: breakdown
@@ -646,8 +664,7 @@ contains
         !! Optional user-supplied block Krylov basis (size multiple of size(B)).
         type(kexpm_workspace_rsp), optional, intent(inout) :: work
         !! Optional reusable workspace (basis, H, E): no allocation after the first call.
-
-        ! ----- Internal variables -----
+        ! internal
         character(len=*), parameter :: this_procedure = 'kexpm_mat_rsp'
         type(kexpm_workspace_rsp) :: wloc
         integer :: p, nsteps
@@ -700,9 +717,12 @@ contains
         integer, intent(in) :: nvec
         type(kexpm_workspace_rsp), intent(inout) :: work
         class(abstract_vector_rsp), optional, intent(inout) :: X(:)
+        ! internal
+        character(len=*), parameter :: this_procedure = 'kexpm_mat_dispatch_rsp'
 
         call ensure_dense_rsp(work, nvec)
         if (present(X)) then
+            call prepare_workspace(X, nvec, B(1), this_module, this_procedure)
             call kexpm_mat_kernel_rsp(C, A, B, tau, tol, info, transpose, X(:nvec), work%H, work%Ebuf)
         else
             call ensure_basis_rsp(work, nvec, B(1))
@@ -722,9 +742,8 @@ contains
         class(abstract_vector_rsp), intent(inout) :: X(:)
         real(sp), intent(inout) :: H(:, :)
         real(sp), intent(inout), target, contiguous :: Ebuf(:)
-
-        ! ----- Internal variables -----
-        character(len=*), parameter :: this_procedure = 'kexpm_mat_rsp'
+        ! internal
+        character(len=*), parameter :: this_procedure = 'kexpm_mat_kernel_rsp'
         real(sp) :: R(size(B), size(B))
         real(sp), pointer, contiguous :: E(:, :)
         integer :: perm(size(B))
@@ -823,7 +842,7 @@ contains
         !! It uses `kexpm_substep` with default options and no warm start; call `kexpm_substep`
         !! directly with a persistent metadata object to re-use learned settings.
         implicit none(type, external)
-        class(abstract_vector_rsp), intent(out) :: vec_out
+        class(abstract_vector_rsp), intent(inout) :: vec_out
         !! Solution vector.
         class(abstract_linop_rsp), intent(inout) :: A
         !! Linear operator to be exponentiated.
@@ -1322,7 +1341,7 @@ contains
         type(kexpm_workspace_rdp), optional, intent(inout) :: work
         !! Optional reusable workspace (basis, H, E): no allocation after the first call.
 
-        ! ----- Internal variables -----
+        ! internal
         character(len=*), parameter :: this_procedure = 'kexpm_vec_rdp'
         type(kexpm_workspace_rdp) :: wloc
         integer :: nsteps
@@ -1371,9 +1390,12 @@ contains
         integer, intent(in) :: nvec
         type(kexpm_workspace_rdp), intent(inout) :: work
         class(abstract_vector_rdp), optional, intent(inout) :: X(:)
+        ! internal
+        character(len=*), parameter :: this_procedure = 'kexpm_vec_dispatch_rdp'
 
         call ensure_dense_rdp(work, nvec)
         if (present(X)) then
+            call prepare_workspace(X, nvec, b, this_module, this_procedure)
             call kexpm_vec_kernel_rdp(c, A, b, tau, tol, info, transpose, X(:nvec), work%H, work%Ebuf)
         else
             call ensure_basis_rdp(work, nvec, b)
@@ -1394,8 +1416,8 @@ contains
         real(dp), intent(inout) :: H(:, :)
         real(dp), intent(inout), target, contiguous :: Ebuf(:)
 
-        ! ----- Internal variables -----
-        character(len=*), parameter :: this_procedure = 'kexpm_vec_rdp'
+        ! internal
+        character(len=*), parameter :: this_procedure = 'kexpm_vec_kernel_rdp'
         real(dp) :: beta, err_est
         integer :: kp, ksteps
         logical :: breakdown
@@ -1461,8 +1483,7 @@ contains
         !! Optional user-supplied block Krylov basis (size multiple of size(B)).
         type(kexpm_workspace_rdp), optional, intent(inout) :: work
         !! Optional reusable workspace (basis, H, E): no allocation after the first call.
-
-        ! ----- Internal variables -----
+        ! internal
         character(len=*), parameter :: this_procedure = 'kexpm_mat_rdp'
         type(kexpm_workspace_rdp) :: wloc
         integer :: p, nsteps
@@ -1515,9 +1536,12 @@ contains
         integer, intent(in) :: nvec
         type(kexpm_workspace_rdp), intent(inout) :: work
         class(abstract_vector_rdp), optional, intent(inout) :: X(:)
+        ! internal
+        character(len=*), parameter :: this_procedure = 'kexpm_mat_dispatch_rdp'
 
         call ensure_dense_rdp(work, nvec)
         if (present(X)) then
+            call prepare_workspace(X, nvec, B(1), this_module, this_procedure)
             call kexpm_mat_kernel_rdp(C, A, B, tau, tol, info, transpose, X(:nvec), work%H, work%Ebuf)
         else
             call ensure_basis_rdp(work, nvec, B(1))
@@ -1537,9 +1561,8 @@ contains
         class(abstract_vector_rdp), intent(inout) :: X(:)
         real(dp), intent(inout) :: H(:, :)
         real(dp), intent(inout), target, contiguous :: Ebuf(:)
-
-        ! ----- Internal variables -----
-        character(len=*), parameter :: this_procedure = 'kexpm_mat_rdp'
+        ! internal
+        character(len=*), parameter :: this_procedure = 'kexpm_mat_kernel_rdp'
         real(dp) :: R(size(B), size(B))
         real(dp), pointer, contiguous :: E(:, :)
         integer :: perm(size(B))
@@ -1638,7 +1661,7 @@ contains
         !! It uses `kexpm_substep` with default options and no warm start; call `kexpm_substep`
         !! directly with a persistent metadata object to re-use learned settings.
         implicit none(type, external)
-        class(abstract_vector_rdp), intent(out) :: vec_out
+        class(abstract_vector_rdp), intent(inout) :: vec_out
         !! Solution vector.
         class(abstract_linop_rdp), intent(inout) :: A
         !! Linear operator to be exponentiated.
@@ -2137,7 +2160,7 @@ contains
         type(kexpm_workspace_csp), optional, intent(inout) :: work
         !! Optional reusable workspace (basis, H, E): no allocation after the first call.
 
-        ! ----- Internal variables -----
+        ! internal
         character(len=*), parameter :: this_procedure = 'kexpm_vec_csp'
         type(kexpm_workspace_csp) :: wloc
         integer :: nsteps
@@ -2186,9 +2209,12 @@ contains
         integer, intent(in) :: nvec
         type(kexpm_workspace_csp), intent(inout) :: work
         class(abstract_vector_csp), optional, intent(inout) :: X(:)
+        ! internal
+        character(len=*), parameter :: this_procedure = 'kexpm_vec_dispatch_csp'
 
         call ensure_dense_csp(work, nvec)
         if (present(X)) then
+            call prepare_workspace(X, nvec, b, this_module, this_procedure)
             call kexpm_vec_kernel_csp(c, A, b, tau, tol, info, transpose, X(:nvec), work%H, work%Ebuf)
         else
             call ensure_basis_csp(work, nvec, b)
@@ -2209,8 +2235,8 @@ contains
         complex(sp), intent(inout) :: H(:, :)
         complex(sp), intent(inout), target, contiguous :: Ebuf(:)
 
-        ! ----- Internal variables -----
-        character(len=*), parameter :: this_procedure = 'kexpm_vec_csp'
+        ! internal
+        character(len=*), parameter :: this_procedure = 'kexpm_vec_kernel_csp'
         real(sp) :: beta, err_est
         integer :: kp, ksteps
         logical :: breakdown
@@ -2276,8 +2302,7 @@ contains
         !! Optional user-supplied block Krylov basis (size multiple of size(B)).
         type(kexpm_workspace_csp), optional, intent(inout) :: work
         !! Optional reusable workspace (basis, H, E): no allocation after the first call.
-
-        ! ----- Internal variables -----
+        ! internal
         character(len=*), parameter :: this_procedure = 'kexpm_mat_csp'
         type(kexpm_workspace_csp) :: wloc
         integer :: p, nsteps
@@ -2330,9 +2355,12 @@ contains
         integer, intent(in) :: nvec
         type(kexpm_workspace_csp), intent(inout) :: work
         class(abstract_vector_csp), optional, intent(inout) :: X(:)
+        ! internal
+        character(len=*), parameter :: this_procedure = 'kexpm_mat_dispatch_csp'
 
         call ensure_dense_csp(work, nvec)
         if (present(X)) then
+            call prepare_workspace(X, nvec, B(1), this_module, this_procedure)
             call kexpm_mat_kernel_csp(C, A, B, tau, tol, info, transpose, X(:nvec), work%H, work%Ebuf)
         else
             call ensure_basis_csp(work, nvec, B(1))
@@ -2352,9 +2380,8 @@ contains
         class(abstract_vector_csp), intent(inout) :: X(:)
         complex(sp), intent(inout) :: H(:, :)
         complex(sp), intent(inout), target, contiguous :: Ebuf(:)
-
-        ! ----- Internal variables -----
-        character(len=*), parameter :: this_procedure = 'kexpm_mat_csp'
+        ! internal
+        character(len=*), parameter :: this_procedure = 'kexpm_mat_kernel_csp'
         complex(sp) :: R(size(B), size(B))
         complex(sp), pointer, contiguous :: E(:, :)
         integer :: perm(size(B))
@@ -2453,7 +2480,7 @@ contains
         !! It uses `kexpm_substep` with default options and no warm start; call `kexpm_substep`
         !! directly with a persistent metadata object to re-use learned settings.
         implicit none(type, external)
-        class(abstract_vector_csp), intent(out) :: vec_out
+        class(abstract_vector_csp), intent(inout) :: vec_out
         !! Solution vector.
         class(abstract_linop_csp), intent(inout) :: A
         !! Linear operator to be exponentiated.
@@ -2952,7 +2979,7 @@ contains
         type(kexpm_workspace_cdp), optional, intent(inout) :: work
         !! Optional reusable workspace (basis, H, E): no allocation after the first call.
 
-        ! ----- Internal variables -----
+        ! internal
         character(len=*), parameter :: this_procedure = 'kexpm_vec_cdp'
         type(kexpm_workspace_cdp) :: wloc
         integer :: nsteps
@@ -3001,9 +3028,12 @@ contains
         integer, intent(in) :: nvec
         type(kexpm_workspace_cdp), intent(inout) :: work
         class(abstract_vector_cdp), optional, intent(inout) :: X(:)
+        ! internal
+        character(len=*), parameter :: this_procedure = 'kexpm_vec_dispatch_cdp'
 
         call ensure_dense_cdp(work, nvec)
         if (present(X)) then
+            call prepare_workspace(X, nvec, b, this_module, this_procedure)
             call kexpm_vec_kernel_cdp(c, A, b, tau, tol, info, transpose, X(:nvec), work%H, work%Ebuf)
         else
             call ensure_basis_cdp(work, nvec, b)
@@ -3024,8 +3054,8 @@ contains
         complex(dp), intent(inout) :: H(:, :)
         complex(dp), intent(inout), target, contiguous :: Ebuf(:)
 
-        ! ----- Internal variables -----
-        character(len=*), parameter :: this_procedure = 'kexpm_vec_cdp'
+        ! internal
+        character(len=*), parameter :: this_procedure = 'kexpm_vec_kernel_cdp'
         real(dp) :: beta, err_est
         integer :: kp, ksteps
         logical :: breakdown
@@ -3091,8 +3121,7 @@ contains
         !! Optional user-supplied block Krylov basis (size multiple of size(B)).
         type(kexpm_workspace_cdp), optional, intent(inout) :: work
         !! Optional reusable workspace (basis, H, E): no allocation after the first call.
-
-        ! ----- Internal variables -----
+        ! internal
         character(len=*), parameter :: this_procedure = 'kexpm_mat_cdp'
         type(kexpm_workspace_cdp) :: wloc
         integer :: p, nsteps
@@ -3145,9 +3174,12 @@ contains
         integer, intent(in) :: nvec
         type(kexpm_workspace_cdp), intent(inout) :: work
         class(abstract_vector_cdp), optional, intent(inout) :: X(:)
+        ! internal
+        character(len=*), parameter :: this_procedure = 'kexpm_mat_dispatch_cdp'
 
         call ensure_dense_cdp(work, nvec)
         if (present(X)) then
+            call prepare_workspace(X, nvec, B(1), this_module, this_procedure)
             call kexpm_mat_kernel_cdp(C, A, B, tau, tol, info, transpose, X(:nvec), work%H, work%Ebuf)
         else
             call ensure_basis_cdp(work, nvec, B(1))
@@ -3167,9 +3199,8 @@ contains
         class(abstract_vector_cdp), intent(inout) :: X(:)
         complex(dp), intent(inout) :: H(:, :)
         complex(dp), intent(inout), target, contiguous :: Ebuf(:)
-
-        ! ----- Internal variables -----
-        character(len=*), parameter :: this_procedure = 'kexpm_mat_cdp'
+        ! internal
+        character(len=*), parameter :: this_procedure = 'kexpm_mat_kernel_cdp'
         complex(dp) :: R(size(B), size(B))
         complex(dp), pointer, contiguous :: E(:, :)
         integer :: perm(size(B))
@@ -3268,7 +3299,7 @@ contains
         !! It uses `kexpm_substep` with default options and no warm start; call `kexpm_substep`
         !! directly with a persistent metadata object to re-use learned settings.
         implicit none(type, external)
-        class(abstract_vector_cdp), intent(out) :: vec_out
+        class(abstract_vector_cdp), intent(inout) :: vec_out
         !! Solution vector.
         class(abstract_linop_cdp), intent(inout) :: A
         !! Linear operator to be exponentiated.

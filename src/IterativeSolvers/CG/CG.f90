@@ -103,7 +103,11 @@ contains
         type(cg_sp_metadata) :: cg_meta
 
         ! Working variables.
-        class(abstract_vector_rsp), allocatable :: r, p, Ap, z
+        ! Residual, search direction, its image and preconditioned residual (pointers into
+        ! `work` or into `wloc`).
+        class(abstract_vector_rsp), allocatable, target :: wloc(:)
+        class(abstract_vector_rsp), pointer :: r, p, Ap, z
+        integer :: nwork
         real(sp) :: alpha, beta, r_dot_r_old, r_dot_r_new
         real(sp) :: residual
 
@@ -123,16 +127,18 @@ contains
         endif
         tol = atol_ + rtol_ * b%norm() ; maxiter = opts%maxiter
 
-        ! Initialize vectors.
-        allocate(r, mold=b, stat=iostat, errmsg=msg)
-        call check_allocation(iostat, msg, this_module, this_procedure)
-        call r%zero()
-        allocate(p, mold=b, stat=iostat, errmsg=msg)
-        call check_allocation(iostat, msg, this_module, this_procedure)
-        call p%zero()
-        allocate(Ap, mold=b, stat=iostat, errmsg=msg)
-        call check_allocation(iostat, msg, this_module, this_procedure)
-        call Ap%zero()
+        ! Workspace: user-provided, or allocated here and released at exit.
+        nwork = cg_work_size()
+        if (present(work)) then
+            call prepare_workspace(work, nwork, b, this_module, this_procedure)
+            r => work(1) ; p => work(2) ; Ap => work(3) ; z => work(4)
+        else
+            allocate(wloc(nwork), mold=b, stat=iostat, errmsg=msg)
+            call check_allocation(iostat, msg, this_module, this_procedure)
+            call init_like_basis(wloc, b)
+            r => wloc(1) ; p => wloc(2) ; Ap => wloc(3) ; z => wloc(4)
+        endif
+        call r%zero() ; call p%zero() ; call Ap%zero()
 
          ! Initialize meta & reset matvec counter
         cg_meta = cg_sp_metadata()
@@ -147,10 +153,10 @@ contains
 
         ! Deal with the preconditioner (if available).
         if (ifprecond) then
-            z = r ; call preconditioner%apply(z) ; p = z
+            call copy(z, r); call preconditioner%apply(z) ; call copy(p, z)
             r_dot_r_old = r%dot(z)
         else
-            p = r ; r_dot_r_old = r%dot(r)
+            call copy(p, r) ; r_dot_r_old = r%dot(r)
         endif
 
         allocate(cg_meta%res(1), source=sqrt(abs(r_dot_r_old)), stat=iostat, errmsg=msg)
@@ -168,7 +174,7 @@ contains
             call r%axpby(-alpha, Ap, one_rsp)
 
             if(ifprecond) then
-                z = r ; call preconditioner%apply(z) ; r_dot_r_new = r%dot(z)
+                call copy(z, r) ; call preconditioner%apply(z) ; r_dot_r_new = r%dot(z)
             else
                 ! Compute new dot product of residual r_dot_r_new = r' * r.
                 r_dot_r_new = r%dot(r)
@@ -224,6 +230,10 @@ contains
             end select
         end if
 
+        ! Cleanup (a caller-provided workspace is never freed here).
+        if (.not. present(work)) call free_basis(wloc)
+        nullify(r, p, Ap, z)
+
         call A%reset_counter(.false., 'cg%post')
         if (time_lightkrylov()) call timer%stop(this_procedure)
     end procedure cg_rsp
@@ -236,7 +246,11 @@ contains
         type(cg_dp_metadata) :: cg_meta
 
         ! Working variables.
-        class(abstract_vector_rdp), allocatable :: r, p, Ap, z
+        ! Residual, search direction, its image and preconditioned residual (pointers into
+        ! `work` or into `wloc`).
+        class(abstract_vector_rdp), allocatable, target :: wloc(:)
+        class(abstract_vector_rdp), pointer :: r, p, Ap, z
+        integer :: nwork
         real(dp) :: alpha, beta, r_dot_r_old, r_dot_r_new
         real(dp) :: residual
 
@@ -256,16 +270,18 @@ contains
         endif
         tol = atol_ + rtol_ * b%norm() ; maxiter = opts%maxiter
 
-        ! Initialize vectors.
-        allocate(r, mold=b, stat=iostat, errmsg=msg)
-        call check_allocation(iostat, msg, this_module, this_procedure)
-        call r%zero()
-        allocate(p, mold=b, stat=iostat, errmsg=msg)
-        call check_allocation(iostat, msg, this_module, this_procedure)
-        call p%zero()
-        allocate(Ap, mold=b, stat=iostat, errmsg=msg)
-        call check_allocation(iostat, msg, this_module, this_procedure)
-        call Ap%zero()
+        ! Workspace: user-provided, or allocated here and released at exit.
+        nwork = cg_work_size()
+        if (present(work)) then
+            call prepare_workspace(work, nwork, b, this_module, this_procedure)
+            r => work(1) ; p => work(2) ; Ap => work(3) ; z => work(4)
+        else
+            allocate(wloc(nwork), mold=b, stat=iostat, errmsg=msg)
+            call check_allocation(iostat, msg, this_module, this_procedure)
+            call init_like_basis(wloc, b)
+            r => wloc(1) ; p => wloc(2) ; Ap => wloc(3) ; z => wloc(4)
+        endif
+        call r%zero() ; call p%zero() ; call Ap%zero()
 
          ! Initialize meta & reset matvec counter
         cg_meta = cg_dp_metadata()
@@ -280,10 +296,10 @@ contains
 
         ! Deal with the preconditioner (if available).
         if (ifprecond) then
-            z = r ; call preconditioner%apply(z) ; p = z
+            call copy(z, r); call preconditioner%apply(z) ; call copy(p, z)
             r_dot_r_old = r%dot(z)
         else
-            p = r ; r_dot_r_old = r%dot(r)
+            call copy(p, r) ; r_dot_r_old = r%dot(r)
         endif
 
         allocate(cg_meta%res(1), source=sqrt(abs(r_dot_r_old)), stat=iostat, errmsg=msg)
@@ -301,7 +317,7 @@ contains
             call r%axpby(-alpha, Ap, one_rdp)
 
             if(ifprecond) then
-                z = r ; call preconditioner%apply(z) ; r_dot_r_new = r%dot(z)
+                call copy(z, r) ; call preconditioner%apply(z) ; r_dot_r_new = r%dot(z)
             else
                 ! Compute new dot product of residual r_dot_r_new = r' * r.
                 r_dot_r_new = r%dot(r)
@@ -357,6 +373,10 @@ contains
             end select
         end if
 
+        ! Cleanup (a caller-provided workspace is never freed here).
+        if (.not. present(work)) call free_basis(wloc)
+        nullify(r, p, Ap, z)
+
         call A%reset_counter(.false., 'cg%post')
         if (time_lightkrylov()) call timer%stop(this_procedure)
     end procedure cg_rdp
@@ -369,7 +389,11 @@ contains
         type(cg_sp_metadata) :: cg_meta
 
         ! Working variables.
-        class(abstract_vector_csp), allocatable :: r, p, Ap, z
+        ! Residual, search direction, its image and preconditioned residual (pointers into
+        ! `work` or into `wloc`).
+        class(abstract_vector_csp), allocatable, target :: wloc(:)
+        class(abstract_vector_csp), pointer :: r, p, Ap, z
+        integer :: nwork
         complex(sp) :: alpha, beta, r_dot_r_old, r_dot_r_new
         real(sp) :: residual
 
@@ -389,16 +413,18 @@ contains
         endif
         tol = atol_ + rtol_ * b%norm() ; maxiter = opts%maxiter
 
-        ! Initialize vectors.
-        allocate(r, mold=b, stat=iostat, errmsg=msg)
-        call check_allocation(iostat, msg, this_module, this_procedure)
-        call r%zero()
-        allocate(p, mold=b, stat=iostat, errmsg=msg)
-        call check_allocation(iostat, msg, this_module, this_procedure)
-        call p%zero()
-        allocate(Ap, mold=b, stat=iostat, errmsg=msg)
-        call check_allocation(iostat, msg, this_module, this_procedure)
-        call Ap%zero()
+        ! Workspace: user-provided, or allocated here and released at exit.
+        nwork = cg_work_size()
+        if (present(work)) then
+            call prepare_workspace(work, nwork, b, this_module, this_procedure)
+            r => work(1) ; p => work(2) ; Ap => work(3) ; z => work(4)
+        else
+            allocate(wloc(nwork), mold=b, stat=iostat, errmsg=msg)
+            call check_allocation(iostat, msg, this_module, this_procedure)
+            call init_like_basis(wloc, b)
+            r => wloc(1) ; p => wloc(2) ; Ap => wloc(3) ; z => wloc(4)
+        endif
+        call r%zero() ; call p%zero() ; call Ap%zero()
 
          ! Initialize meta & reset matvec counter
         cg_meta = cg_sp_metadata()
@@ -413,10 +439,10 @@ contains
 
         ! Deal with the preconditioner (if available).
         if (ifprecond) then
-            z = r ; call preconditioner%apply(z) ; p = z
+            call copy(z, r); call preconditioner%apply(z) ; call copy(p, z)
             r_dot_r_old = r%dot(z)
         else
-            p = r ; r_dot_r_old = r%dot(r)
+            call copy(p, r) ; r_dot_r_old = r%dot(r)
         endif
 
         allocate(cg_meta%res(1), source=sqrt(abs(r_dot_r_old)), stat=iostat, errmsg=msg)
@@ -434,7 +460,7 @@ contains
             call r%axpby(-alpha, Ap, one_csp)
 
             if(ifprecond) then
-                z = r ; call preconditioner%apply(z) ; r_dot_r_new = r%dot(z)
+                call copy(z, r) ; call preconditioner%apply(z) ; r_dot_r_new = r%dot(z)
             else
                 ! Compute new dot product of residual r_dot_r_new = r' * r.
                 r_dot_r_new = r%dot(r)
@@ -490,6 +516,10 @@ contains
             end select
         end if
 
+        ! Cleanup (a caller-provided workspace is never freed here).
+        if (.not. present(work)) call free_basis(wloc)
+        nullify(r, p, Ap, z)
+
         call A%reset_counter(.false., 'cg%post')
         if (time_lightkrylov()) call timer%stop(this_procedure)
     end procedure cg_csp
@@ -502,7 +532,11 @@ contains
         type(cg_dp_metadata) :: cg_meta
 
         ! Working variables.
-        class(abstract_vector_cdp), allocatable :: r, p, Ap, z
+        ! Residual, search direction, its image and preconditioned residual (pointers into
+        ! `work` or into `wloc`).
+        class(abstract_vector_cdp), allocatable, target :: wloc(:)
+        class(abstract_vector_cdp), pointer :: r, p, Ap, z
+        integer :: nwork
         complex(dp) :: alpha, beta, r_dot_r_old, r_dot_r_new
         real(dp) :: residual
 
@@ -522,16 +556,18 @@ contains
         endif
         tol = atol_ + rtol_ * b%norm() ; maxiter = opts%maxiter
 
-        ! Initialize vectors.
-        allocate(r, mold=b, stat=iostat, errmsg=msg)
-        call check_allocation(iostat, msg, this_module, this_procedure)
-        call r%zero()
-        allocate(p, mold=b, stat=iostat, errmsg=msg)
-        call check_allocation(iostat, msg, this_module, this_procedure)
-        call p%zero()
-        allocate(Ap, mold=b, stat=iostat, errmsg=msg)
-        call check_allocation(iostat, msg, this_module, this_procedure)
-        call Ap%zero()
+        ! Workspace: user-provided, or allocated here and released at exit.
+        nwork = cg_work_size()
+        if (present(work)) then
+            call prepare_workspace(work, nwork, b, this_module, this_procedure)
+            r => work(1) ; p => work(2) ; Ap => work(3) ; z => work(4)
+        else
+            allocate(wloc(nwork), mold=b, stat=iostat, errmsg=msg)
+            call check_allocation(iostat, msg, this_module, this_procedure)
+            call init_like_basis(wloc, b)
+            r => wloc(1) ; p => wloc(2) ; Ap => wloc(3) ; z => wloc(4)
+        endif
+        call r%zero() ; call p%zero() ; call Ap%zero()
 
          ! Initialize meta & reset matvec counter
         cg_meta = cg_dp_metadata()
@@ -546,10 +582,10 @@ contains
 
         ! Deal with the preconditioner (if available).
         if (ifprecond) then
-            z = r ; call preconditioner%apply(z) ; p = z
+            call copy(z, r); call preconditioner%apply(z) ; call copy(p, z)
             r_dot_r_old = r%dot(z)
         else
-            p = r ; r_dot_r_old = r%dot(r)
+            call copy(p, r) ; r_dot_r_old = r%dot(r)
         endif
 
         allocate(cg_meta%res(1), source=sqrt(abs(r_dot_r_old)), stat=iostat, errmsg=msg)
@@ -567,7 +603,7 @@ contains
             call r%axpby(-alpha, Ap, one_cdp)
 
             if(ifprecond) then
-                z = r ; call preconditioner%apply(z) ; r_dot_r_new = r%dot(z)
+                call copy(z, r) ; call preconditioner%apply(z) ; r_dot_r_new = r%dot(z)
             else
                 ! Compute new dot product of residual r_dot_r_new = r' * r.
                 r_dot_r_new = r%dot(r)
@@ -622,6 +658,10 @@ contains
                 call type_error('meta','cg_dp_metadata','OUT',this_module,this_procedure)
             end select
         end if
+
+        ! Cleanup (a caller-provided workspace is never freed here).
+        if (.not. present(work)) call free_basis(wloc)
+        nullify(r, p, Ap, z)
 
         call A%reset_counter(.false., 'cg%post')
         if (time_lightkrylov()) call timer%stop(this_procedure)
